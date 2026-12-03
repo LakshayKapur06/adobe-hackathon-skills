@@ -20,6 +20,8 @@ Standard library only.
 
 import re
 
+import urls
+
 MAX_VALUE_CHARS = 200
 MAX_CANDIDATES = 200          # bundles stay bounded; overflow is logged, never silent
 
@@ -74,6 +76,19 @@ def from_jsonld(entries, url, out):
     re-parsed here. The entry's own declared type decides what a bare ``name``
     means, because Product.name and Organization.name are different claims.
     """
+    organizations = [entry for entry in entries if entry.get("type") in ORG_TYPES]
+    page_host = urls.host(url)
+    same_hosts = {page_host, urls.twin_netloc(page_host)}
+    matching_organizations = []
+    for entry in organizations:
+        values = entry.get("values", {})
+        subject = values.get("url") or values.get("@id")
+        normalized = urls.normalise(subject, url) if subject else None
+        if normalized and urls.host(normalized) in same_hosts:
+            matching_organizations.append(entry)
+        elif not subject and len(organizations) == 1:
+            matching_organizations.append(entry)
+    founding_subject = matching_organizations[0] if len(matching_organizations) == 1 else None
     for entry in entries:
         declared = entry.get("type") or ""
         values = entry.get("values") or {}
@@ -97,7 +112,7 @@ def from_jsonld(entries, url, out):
                     _add(out, "product_name", value, url, path, "jsonld")
             elif leaf == "slogan":
                 _add(out, "tagline", value, url, path, "jsonld")
-            elif leaf == "foundingDate":
+            elif path == "foundingDate" and entry is founding_subject:
                 year = _YEAR_IN.search(value)
                 if year:
                     _add(out, "founded_year", year.group(1), url, path, "jsonld")

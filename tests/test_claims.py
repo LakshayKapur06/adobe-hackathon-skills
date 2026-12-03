@@ -68,6 +68,24 @@ class TestJsonLd(unittest.TestCase):
                            "https://x.example/", out)
         self.assertEqual([(c["kind"], c["value_raw"]) for c in out], [("founded_year", "1998")])
 
+    def test_another_entity_founding_date_is_not_attributed_to_the_site(self):
+        out = []
+        claims.from_jsonld(
+            jsonld("Article", {"publisher.foundingDate": "1998-04-02"})
+            + jsonld("Organization", {"url": "https://outside.example/", "foundingDate": "2001"}),
+            "https://x.example/", out,
+        )
+        self.assertFalse(any(c["kind"] == "founded_year" for c in out))
+
+    def test_competing_same_site_organizations_leave_founding_year_ambiguous(self):
+        out = []
+        claims.from_jsonld(
+            jsonld("Organization", {"@id": "#one", "foundingDate": "1998"})
+            + jsonld("Organization", {"@id": "#two", "foundingDate": "2001"}),
+            "https://x.example/", out,
+        )
+        self.assertFalse(any(c["kind"] == "founded_year" for c in out))
+
 
 class TestVisibleText(unittest.TestCase):
     def test_a_year_is_a_claim_only_when_a_word_makes_it_one(self):

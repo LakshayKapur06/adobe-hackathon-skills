@@ -12,12 +12,17 @@ import json
 import re
 from html.parser import HTMLParser
 
+import claims
+import discover
 import urls
 
 LINK_CAP = 500
 IMAGE_CAP = 200
 EXCERPT_CHARS = 500              # well inside the 2000-character contract cap
 JSONLD_VALUES_CAP_BYTES = 4096
+JSONLD_SCRIPT_CAP = 256 * 1024
+JSONLD_DEPTH_CAP = 48
+JSONLD_NODE_CAP = 10000
 
 VOID = frozenset("area base br col embed hr img input link meta param source track wbr keygen".split())
 SKIP_TEXT = frozenset({"script", "style", "template", "svg", "math", "head", "title"})
@@ -113,6 +118,10 @@ def _norm_space(value):
     return " ".join(value.split())
 
 
+def _hidden(attrs):
+    return "hidden" in attrs or bool(re.search(r"(?:^|;)\s*display\s*:\s*none\b", attrs.get("style", ""), re.I))
+
+
 class _Parser(HTMLParser):
     def __init__(self, base_url):
         super().__init__(convert_charrefs=True)
@@ -158,8 +167,7 @@ class _Parser(HTMLParser):
         return any(e["boiler"] for e in self.stack)
 
     def _push(self, tag, attrs):
-        style = (attrs.get("style") or "").replace(" ", "").lower()
-        hidden = "hidden" in attrs or "display:none" in style
+        hidden = _hidden(attrs)
         role = (attrs.get("role") or "").lower()
         page_level = not any(e["tag"] in ("article", "main", "section") for e in self.stack)
         boiler = role in BOILERPLATE_ROLES or tag in ("nav", "aside") or (
@@ -249,7 +257,7 @@ class _Parser(HTMLParser):
             self.iframes += 1
         elif tag == "form":
             self.forms += 1
-        elif tag == "img" and not self._skipping():
+        elif tag == "img" and not _hidden(attrs) and not self._skipping():
             src = attrs.get("src") or attrs.get("data-src") or ""
             if src:
                 self.image_total += 1
@@ -260,12 +268,12 @@ class _Parser(HTMLParser):
                                         "text_likely": any(h in hint for h in TEXT_IMAGE_HINTS)})
         elif tag == "br":
             self.stream.append(" ")
-        elif tag == "time" and not self._skipping() and "hidden" not in attrs:
+        elif tag == "time" and not self._skipping() and not _hidden(attrs):
             match = _TIME_DATETIME.match(attrs.get("datetime") or "")
             if match:
                 self.time_dates.append("%s-%s-%s" % match.groups())
 
-        if tag == "a" and attrs.get("href") is not None and not self._skipping():
+        if tag == "a" and attrs.get("href") is not None and not _hidden(attrs) and not self._skipping():
             if self._open_link is not None:
                 self._finish_link()
             resolved = urls.normalise(attrs["href"], self.base_url)
@@ -472,6 +480,35 @@ def _nodes(data):
             yield data
 
 
+def _check_jsonld_limits(data):
+    pending = [(data, 0)]
+    seen = 0
+    while pending:
+        value, depth = pending.pop()
+        seen += 1
+        if depth > JSONLD_DEPTH_CAP or seen > JSONLD_NODE_CAP:
+            raise ValueError("JSON-LD exceeds the supported structure limit")
+        if isinstance(value, dict):
+            if any(len(key) > 256 for key in value):
+                raise ValueError("JSON-LD field name exceeds the supported limit")
+            for key in value:
+                key.encode("utf-8")
+            pending.extend((child, depth + 1) for child in value.values())
+        elif isinstance(value, list):
+            pending.extend((child, depth + 1) for child in value)
+        elif isinstance(value, str):
+            value.encode("utf-8")
+
+
+def _schema_type(raw_type):
+    # Keep the v1 scalar contract. A recognized type wins over generic or
+    # unknown values, and input order never changes the selected type.
+    items = raw_type if isinstance(raw_type, list) else [raw_type]
+    types = {re.sub(r"^https?://schema\.org/", "", item) for item in items if isinstance(item, str) and item}
+    known = set(discover._SCHEMA_TYPES) | claims.ORG_TYPES | claims.PRODUCT_TYPES | {"Person", "Offer", "AggregateOffer"}
+    return min(types, key=lambda item: (item not in known, item), default="")
+
+
 def _flatten(value, prefix, fields, values):
     if isinstance(value, dict):
         for key, child in value.items():
@@ -569,16 +606,16 @@ def jsonld_entries(scripts, visible_text):
         if cleaned.endswith("-->"):
             cleaned = cleaned[:-3]
         try:
+            if len(cleaned) > JSONLD_SCRIPT_CAP:
+                raise ValueError("JSON-LD block exceeds the input limit")
             data = json.loads(cleaned)
-        except ValueError as exc:
+            _check_jsonld_limits(data)
+        except (ValueError, RecursionError) as exc:
             entries.append({"type": "", "valid": False, "errors": ["JSON parse error: %s" % exc],
                             "fields_present": [], "values": {}, "contradicts_visible_text": False})
             continue
         for node in _nodes(data):
-            raw_type = node.get("@type")
-            if isinstance(raw_type, list):
-                raw_type = raw_type[0] if raw_type else ""
-            node_type = str(raw_type or "")
+            node_type = _schema_type(node.get("@type"))
             fields, values = set(), {}
             _flatten(node, "", fields, values)
             errors = [] if node_type else ["missing @type"]
@@ -608,6 +645,16 @@ def schema_dates(entries):
     modified = published = None
     for entry in entries:
         values = entry["values"]
-        modified = modified or values.get("dateModified")
-        published = published or values.get("datePublished")
+        modified = modified or _schema_date(values.get("dateModified"))
+        published = published or _schema_date(values.get("datePublished"))
     return modified, published
+
+
+def _schema_date(value):
+    if not value or not re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?", value):
+        return None
+    try:
+        datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return value
