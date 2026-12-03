@@ -57,7 +57,7 @@ class FixtureSite:
 def run_audit(*flags):
     with FixtureSite() as site, tempfile.TemporaryDirectory() as out:
         result = subprocess.run([sys.executable, "-B", str(RUNNER), "--url", site.base, "--out", out,
-                                 "--no-render", "--no-egress", *flags],
+                                 "--no-render", "--no-egress", "--allow-local", *flags],
                                 capture_output=True, text=True, encoding="utf-8", timeout=180)
         report = pathlib.Path(out) / "report.json"
         evidence = pathlib.Path(out) / "evidence" / "evidence.json"

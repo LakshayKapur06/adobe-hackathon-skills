@@ -45,7 +45,7 @@ def build(out_root):
         spec = json.load(open(os.path.join(str(ARCHETYPES), archetype, "archetype.json"), encoding="utf-8"))
         with tempfile.TemporaryDirectory() as work, ArchetypeServer(archetype, spec.get("server", {})) as server:
             status = pipeline.run(server.base, work, no_render=not capability["render"],
-                                  no_egress=not capability["egress"])
+                                  no_egress=not capability["egress"], allow_local=True)
             if status != 0:
                 raise SystemExit("sample %s failed" % sample)
             target = os.path.join(out_root, sample)

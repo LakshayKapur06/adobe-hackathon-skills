@@ -17,7 +17,7 @@ import argparse
 import json
 import os
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 SKILL = "access-and-indexability"
 SUPPORTED_SCHEMA_MAJOR = "1"
@@ -148,23 +148,34 @@ def governing_groups(groups, agent):
     return [g for g in groups if g["user_agent"].strip() == "*"]
 
 
+def _robots_octets(value):
+    """Use the same octet normalization as the collector's robots gate."""
+    encoded = "".join(ch if ord(ch) < 128 else quote(ch, safe="") for ch in value)
+
+    def normalise_escape(match):
+        char = chr(int(match.group(0)[1:], 16))
+        return char if char in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~" else match.group(0).upper()
+
+    return re.sub(r"%[0-9a-fA-F]{2}", normalise_escape, encoded)
+
+
 def _pattern(rule):
-    body = re.escape(rule).replace(r"\*", ".*")
-    if body.endswith(r"\$"):
-        body = body[:-2] + "$"
-    return re.compile(body)
+    anchored = rule.endswith("$")
+    body = _robots_octets(rule[:-1] if anchored else rule)
+    return re.compile(re.escape(body).replace(r"\*", ".*") + ("$" if anchored else ""), re.S)
 
 
 def path_allowed(groups, path):
     """Longest match wins; on a tie, allow wins (RFC 9309 2.2.2)."""
     best_len, allowed = -1, True
+    path = _robots_octets(path)
     for group in groups:
         for verdict, rules in ((True, group["allow"]), (False, group["disallow"])):
             for rule in rules:
                 if not rule:
                     continue
                 if _pattern(rule).match(path):
-                    length = len(rule)
+                    length = len(_robots_octets(rule).encode("utf-8"))
                     if length > best_len or (length == best_len and verdict):
                         best_len, allowed = length, verdict
     return allowed

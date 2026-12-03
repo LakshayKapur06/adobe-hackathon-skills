@@ -11,10 +11,12 @@ import http.server
 import json
 import pathlib
 import re
+import socket
 import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "site-evidence-collector" / "scripts"))
@@ -22,6 +24,8 @@ sys.path.insert(0, str(ROOT / "skills" / "audit-orchestrator" / "scripts"))
 
 import collect  # noqa: E402
 import discover  # noqa: E402
+import extract  # noqa: E402
+import fetch  # noqa: E402
 import render  # noqa: E402
 from jsonschema_lite import Validator  # noqa: E402
 
@@ -123,6 +127,7 @@ def run(site, **kwargs):
     pass_agent = kwargs.pop("pass_agent", False)
     with Server(site, pass_agent) as server, tempfile.TemporaryDirectory() as workdir:
         kwargs.setdefault("no_egress", True)
+        kwargs.setdefault("allow_local", True)
         evidence = collect.collect(server.base, workdir, **kwargs)
         sidecars = {p.name: p.read_bytes() for p in (pathlib.Path(workdir) / "evidence" / "pages").iterdir()}
         written = json.loads((pathlib.Path(workdir) / "evidence" / "evidence.json").read_text(encoding="utf-8"))
@@ -131,6 +136,52 @@ def run(site, **kwargs):
 
 def errors(evidence, stage):
     return [e["message"] for e in evidence["errors"] if e["stage"] == stage]
+
+
+class TestEvidenceBoundaries(unittest.TestCase):
+    def test_no_egress_is_exact_origin(self):
+        policy = fetch.NetworkPolicy("https://example.com/", no_egress=True)
+        self.assertTrue(policy.permits("https://example.com:443/about"))
+        for url in ("http://example.com/about", "https://example.com:8443/about",
+                    "https://www.example.com/about"):
+            self.assertFalse(policy.permits(url), url)
+
+    def test_nonpublic_resolution_is_rejected_before_opening_a_socket(self):
+        answers = [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("127.0.0.1", 443))]
+        policy = fetch.NetworkPolicy("https://example.com/")
+        with mock.patch.object(fetch.socket, "getaddrinfo", return_value=answers):
+            with mock.patch.object(fetch.socket, "socket") as open_socket:
+                with self.assertRaises(PermissionError):
+                    policy.connect(("example.com", 443), 1, None)
+                open_socket.assert_not_called()
+
+    def test_trusted_loopback_name_must_resolve_to_loopback(self):
+        answers = [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("1.1.1.1", 8080))]
+        policy = fetch.NetworkPolicy("http://localhost:8080/", allow_local=True)
+        with mock.patch.object(fetch.socket, "getaddrinfo", return_value=answers):
+            with mock.patch.object(fetch.socket, "socket") as open_socket:
+                with self.assertRaises(PermissionError):
+                    policy.connect(("localhost", 8080), 1, None)
+                open_socket.assert_not_called()
+
+    def test_jsonld_keeps_recognized_type_and_checks_the_date(self):
+        entries, _ = extract.jsonld_entries([
+            '{"@type":["Thing","https://schema.org/Article"],"datePublished":"2026-02-30",'
+            '"dateModified":"2026-02-28"}'], "")
+        self.assertEqual(entries[0]["type"], "Article")
+        self.assertEqual(extract.schema_dates(entries), ("2026-02-28", None))
+
+    def test_excessive_jsonld_nesting_is_recorded_as_invalid(self):
+        entries, _ = extract.jsonld_entries(
+            ['{"@type":"Article","extra":' + "[" * 100 + "0" + "]" * 100 + "}"], "",
+        )
+        self.assertEqual(len(entries), 1)
+        self.assertFalse(entries[0]["valid"])
+
+    def test_hidden_time_is_not_a_visible_date(self):
+        doc = extract.parse_document('<time hidden datetime="2026-02-28">February 28, 2026</time>',
+                                     "https://example.com/")
+        self.assertEqual(doc["time_dates"], [])
 
 
 class TestFixtureSite(unittest.TestCase):
@@ -200,6 +251,21 @@ def normalise(evidence):
 
 
 class TestEchoSite(unittest.TestCase):
+    def test_identical_rendered_text_shares_storage_but_retains_page_metadata(self):
+        class IdenticalRenderer(StubRenderer):
+            def render(self, url):
+                return super().render("http://127.0.0.1/products/alpha")
+
+        def site(path, base):
+            if path == "/products/beta":
+                return 200, "text/html", SHELL.replace(b"</head>", b'<meta name="robots" content="noindex"></head>')
+            return echo_site(path, base)
+
+        evidence, _, _, _ = run(site, renderer=IdenticalRenderer())
+        pages = {page["url"].rsplit("/", 1)[-1]: page for page in evidence["pages"]}
+        self.assertEqual(pages["alpha"]["rendered"]["text_path"], pages["beta"]["rendered"]["text_path"])
+        self.assertNotEqual(pages["alpha"]["meta_robots"], pages["beta"]["meta_robots"])
+
     """One byte-identical shell at every path. The two capabilities must dedupe differently."""
 
     def test_without_rendering_the_echo_collapses_to_one_page(self):
@@ -557,7 +623,7 @@ class RedirectServer(Server):
 class TestRedirectKey(unittest.TestCase):
     def test_a_final_url_already_held_is_never_fetched_again(self):
         with RedirectServer(redirect_site) as server, tempfile.TemporaryDirectory() as workdir:
-            evidence = collect.collect(server.base, workdir, no_render=True, no_egress=True)
+            evidence = collect.collect(server.base, workdir, no_render=True, no_egress=True, allow_local=True)
             requested, base = list(server.requested), server.base
         self.assertEqual([p["url"].rsplit("/", 1)[-1] for p in evidence["pages"]], ["", "a"])
         self.assertEqual(evidence["pages"][1]["final_url"], server.base + "/target")
@@ -651,7 +717,9 @@ class TestLargeSitemaps(unittest.TestCase):
         import fetch
         body = b"<html>" + b"a" * 200000 + b"</html>"
         packed = gzip.compress(body)
-        self.assertEqual(fetch.inflate(packed, "gzip"), body)
-        partial = fetch.inflate(packed[:len(packed) // 2], "gzip")
+        self.assertEqual(fetch.inflate(packed, "gzip"), (body, False))
+        partial, truncated = fetch.inflate(packed[:len(packed) // 2], "gzip")
         self.assertTrue(partial.startswith(b"<html>aaa") and len(partial) < len(body))
-        self.assertEqual(fetch.inflate(b"plain", "gzip"), b"plain")
+        self.assertTrue(truncated)
+        self.assertEqual(fetch.inflate(b"plain", "gzip"), (b"", True))
+        self.assertEqual(fetch.inflate(packed, "gzip", limit=64), (body[:64], True))

@@ -66,6 +66,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 
 import extract
 
@@ -134,7 +135,7 @@ def _kill_tree(process):
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                           capture_output=True, timeout=10)
+                           capture_output=True, timeout=2)
         else:
             os.killpg(os.getpgid(process.pid), signal.SIGKILL)
     except (OSError, subprocess.SubprocessError):
@@ -148,10 +149,11 @@ def _kill_tree(process):
 class Renderer:
     """Renders pages with a local Chromium-family browser, if one works."""
 
-    def __init__(self, binary, user_agent, page_timeout=PAGE_TIMEOUT_S):
+    def __init__(self, binary, user_agent, page_timeout=PAGE_TIMEOUT_S, fixture_origin=None):
         self.binary = binary
         self.user_agent = user_agent
         self.page_timeout = page_timeout
+        self.fixture_origin = fixture_origin
         self.available = False
         self.unavailable_reason = None
         self._lock = threading.Lock()
@@ -169,9 +171,10 @@ class Renderer:
         # never settle. The wall-clock kill is what bounds the settle attempt.
         command.append("--virtual-time-budget=%d" % QUIET_PERIOD_MS if settle
                        else "--timeout=%d" % NAVIGATION_CAP_MS)
+        if self.fixture_origin:
+            command += ["--proxy-server=http://127.0.0.1:1",
+                        "--proxy-bypass-list=<-loopback>;%s" % self.fixture_origin]
         command += ["--dump-dom", url]
-        if os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() == 0:
-            command.insert(1, "--no-sandbox")     # Chromium refuses to sandbox as root
         return command
 
     def _attempt(self, url, settle, limit_s):
@@ -191,7 +194,12 @@ class Renderer:
                 out, _ = process.communicate(timeout=limit_s)
             except subprocess.TimeoutExpired:
                 _kill_tree(process)
-                process.communicate()
+                try:
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+                finally:
+                    process.stdout.close()
                 return None, "no DOM within %.1fs" % limit_s
         finally:
             shutil.rmtree(profile, ignore_errors=True)
@@ -199,7 +207,7 @@ class Renderer:
             return None, "browser exited with status %s and no DOM" % process.returncode
         return out.decode("utf-8", errors="replace"), None
 
-    def render(self, url):
+    def render(self, url, deadline=None):
         """Return ``(html or None, error or None, render_ms)`` within PAGE_TIMEOUT_S.
 
         The capped attempt first. The settle attempt only if that came back with
@@ -208,11 +216,18 @@ class Renderer:
         from a page that had not finished saying it.
         """
         started = time.monotonic()
-        html, error = self._attempt(url, False, min(CAP_ATTEMPT_S, self.page_timeout))
+        if self.fixture_origin and not url.startswith("data:"):
+            parts = urllib.parse.urlsplit(url)
+            if "%s://%s" % (parts.scheme, parts.netloc) != self.fixture_origin:
+                return None, "render target is outside the trusted fixture origin", 0
+        timeout = self.page_timeout if deadline is None else min(self.page_timeout, deadline - started)
+        if timeout <= 0:
+            return None, "render budget exhausted", 0
+        html, error = self._attempt(url, False, min(CAP_ATTEMPT_S, timeout))
         if html is not None and _text_len(html, url) >= HYDRATION_FLOOR:
             return html, None, round((time.monotonic() - started) * 1000, 1)
 
-        remaining = self.page_timeout - (time.monotonic() - started)
+        remaining = timeout - (time.monotonic() - started)
         if remaining > 1.0:
             settled, settle_error = self._attempt(url, True, min(SETTLE_ATTEMPT_S, remaining))
             if settled is not None and (html is None or _text_len(settled, url) > _text_len(html, url)):
@@ -242,19 +257,25 @@ def render_many(renderer, urls, budget_s, max_workers=MAX_CONCURRENT):
     deadline = time.monotonic() + budget_s
     results = {}
     pending = list(urls)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
-        running = {}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=max_workers)
+    running = {}
+    try:
         while pending or running:
             while pending and len(running) < max_workers and time.monotonic() < deadline:
                 url = pending.pop(0)
-                running[pool.submit(renderer.render, url)] = url
+                args = (url, deadline) if isinstance(renderer, Renderer) else (url,)
+                running[pool.submit(renderer.render, *args)] = url
             if not running:
                 break
             done, _ = concurrent.futures.wait(
-                running, timeout=max(0.1, deadline - time.monotonic()),
+                running, timeout=max(0, deadline - time.monotonic()),
                 return_when=concurrent.futures.FIRST_COMPLETED)
             for future in done:
                 results[running.pop(future)] = future.result()
-            if time.monotonic() >= deadline and not done:
+            if time.monotonic() >= deadline:
                 break
+    finally:
+        for future in running:
+            future.cancel()
+        pool.shutdown(wait=False)
     return results

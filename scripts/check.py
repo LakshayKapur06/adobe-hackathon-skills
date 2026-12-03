@@ -694,7 +694,7 @@ def check_determinism():
             workdir = os.path.join(tmp, "run-%d" % run_index)
             run = subprocess.run(
                 [sys.executable, collector, "--url", site.base, "--workdir", workdir,
-                 "--no-render", "--no-egress"],
+                 "--no-render", "--no-egress", "--allow-local"],
                 capture_output=True, text=True, env=CHILD_ENV, timeout=180,
             )
             if run.returncode != 0:

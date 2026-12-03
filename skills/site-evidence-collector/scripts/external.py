@@ -110,7 +110,7 @@ def _get_json(run, url, deadline):
     """Fetch JSON, obeying the third-party host's robots.txt. None on any failure."""
     if not run.allowed(url, deadline):
         return None
-    response = run.fetcher.get(url, deadline=deadline)
+    response = run.fetcher.get(url, deadline=deadline, may_follow=lambda hop: run.allowed(hop, deadline))
     if not response.ok:
         return None
     try:
@@ -222,7 +222,7 @@ def _wikipedia(run, probe, claims, name_claim, site_domain, deadline, now):
         origin = probe.note_origin(url, "encyclopedic")
         if not run.allowed(url, deadline):
             continue
-        response = run.fetcher.get(url, deadline=deadline)
+        response = run.fetcher.get(url, deadline=deadline, may_follow=lambda hop: run.allowed(hop, deadline))
         if not response.ok:
             continue
         # Identity is settled by Wikidata where it can be: an entity whose
@@ -343,7 +343,7 @@ def _same_as(run, probe, claims, jsonld_sameas, deadline, now):
             return
         if not run.allowed(target, deadline):
             continue
-        response = run.fetcher.get(target, deadline=deadline)
+        response = run.fetcher.get(target, deadline=deadline, may_follow=lambda hop: run.allowed(hop, deadline))
         origin = probe.note_origin(target)
         if origin is None:
             continue

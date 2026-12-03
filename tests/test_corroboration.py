@@ -188,6 +188,7 @@ class TestPassTwoMerge(unittest.TestCase):
                 collect._probe_egress, external.probe_external = saved
             self.assertEqual(merged["external"]["method"], "keyless")
             self.assertEqual(merged["run_context"]["corroboration"]["method"], "keyless")
+            self.assertTrue(merged["run_context"]["capabilities"]["egress"])
 
 
 class TestSameAsVerification(unittest.TestCase):

@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,7 +62,79 @@ def _fail(message, details=()):
     return 1
 
 
-def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_pages=30, evidence_file=None):
+def _diagnostic_output(doc, skill, expected, registry):
+    """Check shape, ownership and coverage before accepting a producer's output."""
+    keys = ("findings", "not_assessed", "checks_passed")
+    if not isinstance(doc, dict) or set(doc) != set(keys):
+        raise ValueError("invalid diagnostic envelope")
+    outcomes = {}
+    report_fields = registry["report.schema.json"]["properties"]
+    for key in keys:
+        if not isinstance(doc[key], list):
+            raise ValueError("diagnostic outputs must be arrays")
+        if key != "findings" and Validator(report_fields[key], registry).errors(doc[key]):
+            raise ValueError("invalid diagnostic outcome")
+        for item in doc[key]:
+            if not isinstance(item, dict):
+                raise ValueError("invalid diagnostic item")
+            rule = item.get("rule_id")
+            if not isinstance(rule, str) or rule not in expected or (
+                    rule in outcomes and (key != "findings" or outcomes[rule] != key)):
+                raise ValueError("unexpected or conflicting diagnostic outcome")
+            if key == "findings":
+                if item.get("skill") != skill or item.get("status") not in ("found", "risk", "proactive"):
+                    raise ValueError("invalid finding owner or status")
+                action = item.get("suggested_action")
+                if "severity" in item or not isinstance(action, dict) or "priority" in action:
+                    raise ValueError("diagnostic cannot assign derived fields")
+                candidate = dict(item, suggested_action=dict(action))
+                try:
+                    assemble_report.sev_mod.derive(candidate)
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError("invalid finding inputs") from exc
+                if _validate(candidate, "finding.schema.json", registry):
+                    raise ValueError("invalid diagnostic finding")
+            outcomes[rule] = key
+    if set(outcomes) != set(expected):
+        raise ValueError("diagnostic omitted expected rule outcomes")
+
+
+def _atomic_write(path, contents):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                     dir=os.path.dirname(path)) as handle:
+        temporary = handle.name
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(contents)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_pages=30, evidence_file=None,
+        allow_local=False):
+    """Claim the output directory before doing any work, including during replay."""
+    os.makedirs(workdir, exist_ok=True)
+    marker = os.path.join(workdir, ".audit-in-progress")
+    try:
+        with open(marker, "x", encoding="utf-8"):
+            pass
+    except FileExistsError:
+        return _fail("output directory is already in use; choose a fresh directory")
+    try:
+        allowed = {".audit-in-progress"}
+        if evidence_file and os.path.realpath(os.path.dirname(evidence_file)) == os.path.realpath(
+                os.path.join(workdir, "evidence")):
+            allowed.add("evidence")
+        if set(os.listdir(workdir)) - allowed:
+            return _fail("output directory is already in use; choose a fresh directory")
+        return _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local)
+    finally:
+        os.unlink(marker)
+
+
+def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local):
     started = time.monotonic()
     registry = _registry()
     os.makedirs(workdir, exist_ok=True)
@@ -78,6 +151,8 @@ def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_
         command.append("--no-render")
     if no_egress:
         command.append("--no-egress")
+    if allow_local:
+        command.append("--allow-local")
     try:
         collected = subprocess.run(command, timeout=GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S)
     except subprocess.TimeoutExpired:
@@ -99,30 +174,38 @@ def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_
     # evidence.json; identity hands it a sidecar.
     claims_path = os.path.join(workdir, "evidence", "canonical_claims.json")
     remaining = GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S - (time.monotonic() - started)
+    extra = []
     if remaining > 5:
         try:
             subprocess.run([sys.executable, PROMOTER, "--evidence", evidence_path,
                             "--out", claims_path], timeout=remaining, check=True)
-            subprocess.run([sys.executable, COLLECTOR, "--corroborate", "--workdir", workdir]
-                           + (["--no-egress"] if no_egress else []),
-                           timeout=max(5, remaining), check=True)
+            remaining = GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S - (time.monotonic() - started)
+            if remaining > 0:
+                subprocess.run([sys.executable, COLLECTOR, "--corroborate", "--workdir", workdir]
+                               + (["--no-egress"] if no_egress else []), timeout=remaining, check=True)
+            else:
+                raise subprocess.TimeoutExpired(COLLECTOR, 0)
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
             # Pass 2 is corroboration, not observation. Losing it costs breadth
             # and must never cost the run: pass 1 already stands on its own.
             sys.stderr.write("audit-orchestrator: pass 2 did not complete (%s)\n" % exc)
+            extra.append({"what": "external", "reason": "corroboration did not complete",
+                          "impact": "first-pass evidence remains available for diagnosis"})
         with open(evidence_path, encoding="utf-8") as handle:
             evidence = json.load(handle)
         problems = _validate(evidence, "evidence.schema.json", registry)
         if problems:
             return _fail("the evidence bundle is not schema-valid after pass 2", problems)
 
+    else:
+        extra.append({"what": "external", "reason": "insufficient time left for corroboration",
+                      "impact": "first-pass evidence remains available for diagnosis"})
     if collect_only:
         return 0
+    return _diagnose_and_report(evidence_path, workdir, started, registry, extra)
 
-    return _diagnose_and_report(evidence_path, workdir, started, registry)
 
-
-def _diagnose_and_report(evidence_path, workdir, started, registry):
+def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degradations=()):
     """Diagnose a validated bundle, arbitrate, and write the report."""
     if not os.path.isfile(evidence_path):
         return _fail("no evidence bundle at %s" % evidence_path)
@@ -135,19 +218,21 @@ def _diagnose_and_report(evidence_path, workdir, started, registry):
     # location, so a bundle produced elsewhere needs nothing else from this run.
     findings_dir = os.path.join(workdir, "findings")
     os.makedirs(findings_dir, exist_ok=True)
-    unruled, failed = [], []
+    failed = []
     for skill in assemble_report.DIAGNOSTIC_SKILLS:
         script = os.path.join(ROOT, "skills", skill, "scripts", "diagnose.py")
         out_path = os.path.join(findings_dir, skill + ".json")
-        if not os.path.isfile(script):
-            unruled.append(skill)
-            continue
+        expected = rule_ids(skill)
         remaining = GLOBAL_DEADLINE_S - (time.monotonic() - started)
         try:
+            if not os.path.isfile(script):
+                raise FileNotFoundError(script)
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(script, 0)
             subprocess.run([sys.executable, script, "--evidence", evidence_path, "--out", out_path],
-                           timeout=max(5, remaining), check=True)
+                           timeout=remaining, check=True)
             with open(out_path, encoding="utf-8") as handle:
-                json.load(handle)
+                _diagnostic_output(json.load(handle), skill, expected, registry)
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError, ValueError) as exc:
             # One diagnostic failing must not cost the other five their report
             # (CONTRACTS section 4: never fail the whole run). Its rules are
@@ -156,34 +241,25 @@ def _diagnose_and_report(evidence_path, workdir, started, registry):
             if os.path.exists(out_path):
                 os.remove(out_path)
 
-    extra, failed_not_assessed = [], []
+    extra, failed_not_assessed = list(stage_degradations), []
     for skill, exc in failed:
-        reason = "budget_exhausted" if isinstance(exc, subprocess.TimeoutExpired) else             "the %s diagnostic did not complete (%s)" % (skill, type(exc).__name__)
+        reason = ("budget_exhausted" if isinstance(exc, subprocess.TimeoutExpired)
+                  else "the %s diagnostic did not complete (%s)" % (skill, type(exc).__name__))
         extra.append({"what": "diagnosis", "reason": "%s: %s" % (skill, reason),
                       "impact": "every %s rule is reported as not assessed" % skill})
         for rule_id in rule_ids(skill):
             failed_not_assessed.append({"rule_id": rule_id, "reason": reason,
                                         "enable_hint": "re-run the audit; if it recurs, run skills/%s/scripts/"
                                                        "diagnose.py directly to see the error" % skill})
-    if unruled:
-        extra.append({
-            "what": "diagnosis",
-            "reason": "no detection rules are defined yet for: %s" % ", ".join(unruled),
-            "impact": "findings, not_assessed and checks_passed are empty for those skills because "
-                      "nothing was evaluated, not because the site passed",
-        })
     findings, not_assessed, checks_passed = assemble_report.read_findings(findings_dir)
     report = assemble_report.assemble(evidence, findings, not_assessed + failed_not_assessed, checks_passed, extra)
     problems = _validate(report, "report.schema.json", registry)
     if problems:
         return _fail("the assembled report is not schema-valid; nothing was written", problems)
-    with open(os.path.join(workdir, "report.json"), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(report, handle, indent=2, sort_keys=True, ensure_ascii=False)
-        handle.write("\n")
-    # The same report for the person who acts on it. A view of report.json, never
-    # a second source of truth.
-    with open(os.path.join(workdir, "report.md"), "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(render_report.render(report))
+    # Publish the canonical report last so it signals that both views are ready.
+    _atomic_write(os.path.join(workdir, "report.md"), render_report.render(report))
+    _atomic_write(os.path.join(workdir, "report.json"),
+                  json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
     return 0
 
 
@@ -198,6 +274,7 @@ def main(argv=None):
     parser.add_argument("--collect-only", action="store_true")
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--no-egress", action="store_true")
+    parser.add_argument("--allow-local", action="store_true", help="allow the explicit loopback fixture origin")
     parser.add_argument("--max-pages", type=int, default=30)
     args = parser.parse_args(argv)
     if bool(args.url) == bool(args.evidence):
@@ -206,7 +283,8 @@ def main(argv=None):
         # Default the output beside the bundle, where its sidecars already are.
         args.workdir = os.path.dirname(os.path.dirname(os.path.abspath(args.evidence)))
     return run(args.url, args.workdir, collect_only=args.collect_only, no_render=args.no_render,
-               no_egress=args.no_egress, max_pages=args.max_pages, evidence_file=args.evidence)
+               no_egress=args.no_egress, max_pages=args.max_pages, evidence_file=args.evidence,
+               allow_local=args.allow_local)
 
 
 if __name__ == "__main__":

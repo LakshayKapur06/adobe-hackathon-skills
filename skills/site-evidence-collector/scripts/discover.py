@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 import urls
 
 PAGE_TYPES = ("home", "product", "category", "article", "about", "contact", "policy", "doc", "other")
+MAX_SITEMAP_BYTES = 50 * 1024 * 1024
 
 # Checked in this order; the first type with a matching path segment wins.
 # Policy comes first because storefronts nest policies under product-like
@@ -154,20 +155,15 @@ def parse_sitemap(body, content_type, url, truncated=False):
     readable when it opens as a sitemap and yields at least one complete entry.
     """
     data = body
-    if url.lower().endswith(".gz") or (content_type or "").lower().startswith("application/x-gzip"):
+    if body.startswith(b"\x1f\x8b"):
         decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
         try:
-            data = decompressor.decompress(body)
+            data = decompressor.decompress(body, MAX_SITEMAP_BYTES + 1)
         except zlib.error:
             return None, [], None, False
-        if not truncated:
-            try:
-                data += decompressor.flush()
-            except zlib.error:
-                return None, [], None, False
-            if not decompressor.eof:
-                return None, [], None, False
-    if len(data) > 50 * 1024 * 1024:
+        if not truncated and not decompressor.eof:
+            return None, [], None, False
+    if len(data) > MAX_SITEMAP_BYTES:
         return None, [], None, False
     if truncated:
         root = _partial_root(data)

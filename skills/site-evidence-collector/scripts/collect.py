@@ -17,8 +17,8 @@ import datetime
 import hashlib
 import json
 import os
-import socket
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -85,8 +85,9 @@ def _utc(moment=None):
 class Run:
     """The mutable state of one collection run."""
 
-    def __init__(self, fetcher):
+    def __init__(self, fetcher, policy=None):
         self.fetcher = fetcher
+        self.policy = policy or fetch.NetworkPolicy()
         self.errors = []
         self.degradations = []
         self.robots = {}
@@ -99,10 +100,11 @@ class Run:
 
     def robots_for(self, scheme, netloc, deadline=None):
         """Fetch, interpret and cache the robots.txt governing one host."""
-        if netloc in self.robots:
-            return self.robots[netloc]
-        url = "%s://%s/robots.txt" % (scheme, netloc)
-        response = self.fetcher.get(url, deadline=deadline)
+        origin = "%s://%s" % (scheme, netloc)
+        if origin in self.robots:
+            return self.robots[origin]
+        url = origin + "/robots.txt"
+        response = self.fetcher.get(url, deadline=deadline, may_follow=self.policy.permits)
         mode, parsed, reason, parse_reason = robots.interpret(
             response.status, response.text, response.content_type)
         if response.status is None and response.error:
@@ -113,21 +115,23 @@ class Run:
                  "mode": mode, "robots": parsed, "reason": reason, "parse_reason": parse_reason}
         if mode == "unreachable" or parse_reason == "not_plausibly_robots":
             self.error(url, "robots", reason)
-        self.robots[netloc] = entry
+        self.robots[origin] = entry
         if parsed is not None:
             self.fetcher.set_crawl_delay(netloc, parsed.crawl_delay((fetch.ROBOTS_TOKEN,)))
         return entry
 
-    def allowed(self, url, deadline=None):
+    def allowed(self, url, deadline=None, token=None):
         normal = urls.normalise(url)
-        if normal is None:
+        if normal is None or not self.policy.permits(url):
             return False
         entry = self.robots_for(normal.split(":", 1)[0], urls.netloc(normal), deadline)
         if entry["mode"] == "unreachable":
             return False
         if entry["robots"] is None:
             return True
-        return entry["robots"].allowed(urls.path_and_query(normal), (fetch.ROBOTS_TOKEN,))
+        path = urls.path_and_query(url)
+        return (entry["robots"].allowed(path, (fetch.ROBOTS_TOKEN,))
+                and (token is None or entry["robots"].allowed(path, (token,))))
 
 
 def _is_html(response):
@@ -153,7 +157,7 @@ def _probe_egress(disabled):
     if disabled:
         return False, "third-party egress disabled (--no-egress)"
     try:
-        socket.create_connection(EGRESS_PROBE, timeout=3).close()
+        fetch.NetworkPolicy().connect(EGRESS_PROBE, 3, None).close()
         return True, None
     except OSError as exc:
         return False, "no third-party egress (%s:%d unreachable: %s)" % (EGRESS_PROBE[0], EGRESS_PROBE[1], exc)
@@ -166,6 +170,20 @@ def _write_sidecar(pages_dir, text):
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
     return "evidence/pages/%s.txt" % digest
+
+
+def _write_evidence(path, evidence):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                     dir=os.path.dirname(path)) as handle:
+        temporary = handle.name
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(evidence, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def _same_site(run, origin, deadline):
@@ -252,7 +270,8 @@ def _ua_probe(run, governing, targets, deadline):
                 return entries
             if parsed is not None and not parsed.allowed(path, (token,)):
                 continue
-            response = run.fetcher.get(url, deadline=deadline, user_agent=header)
+            response = run.fetcher.get(url, deadline=deadline, user_agent=header,
+                                       may_follow=lambda hop: run.allowed(hop, deadline, token))
             doc = _parse(response, url)
             entries.append({"url": url, "user_agent": label, "status": response.status,
                             "text_len": doc["text_len"], "text_hash": doc["text_hash"]})
@@ -313,7 +332,8 @@ def _sitemaps(run, origin, governing, frontier, deadline):
         if url in seen or not run.allowed(url, deadline):
             continue
         seen.add(url)
-        response = run.fetcher.get(url, deadline=deadline)
+        response = run.fetcher.get(url, deadline=deadline,
+                                   may_follow=lambda hop: run.allowed(hop, deadline))
         kind, locations, ratio, ok = None, [], None, False
         if response.ok:
             kind, locations, ratio, ok = discover.parse_sitemap(response.body, response.content_type, url,
@@ -341,8 +361,7 @@ def _alias_of(key, response, doc, kept):
     together: identical extracted text, and a canonical link between the two
     URLs. With rendering available, raw identity is never grounds for skipping
     a page, because a client-rendered site's shell is identical at every route
-    and often carries one fixed canonical; the rendered-text comparison decides
-    instead.
+    and often carries one fixed canonical.
     """
     if not response.ok:
         return None
@@ -357,21 +376,18 @@ def _alias_of(key, response, doc, kept):
 
 
 def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egress=False,
-            renderer=None, fetcher=None, budgets=None):
+            renderer=None, fetcher=None, budgets=None, allow_local=False):
     """Observe ``url`` and write the evidence bundle under ``workdir``. Returns it."""
     budgets = dict(BUDGETS, **(budgets or {}))
-    run = Run(fetcher or fetch.Fetcher())
+    start_url = urls.normalise(url if "://" in url else "https://" + url)
+    if start_url is None or max_pages < 1:
+        raise ValueError("expected an HTTP(S) URL and a positive page limit")
+    policy = fetch.NetworkPolicy(start_url, no_egress, allow_local)
+    run = Run(fetcher or fetch.Fetcher(policy=policy), policy)
     started = datetime.datetime.now(datetime.timezone.utc)
     evidence_dir = os.path.join(workdir, "evidence")
     pages_dir = os.path.join(evidence_dir, "pages")
-    os.makedirs(pages_dir, exist_ok=True)
-    for stale in os.listdir(pages_dir):
-        if stale.endswith(".txt"):
-            os.remove(os.path.join(pages_dir, stale))
-
-    start_url = urls.normalise(url if "://" in url else "https://" + url)
-    if start_url is None:
-        raise ValueError("not an http(s) URL: %r" % url)
+    os.makedirs(pages_dir)
     scheme, input_netloc = start_url.split(":", 1)[0], urls.netloc(start_url)
     robots_deadline = time.monotonic() + budgets["robots_s"]
 
@@ -383,10 +399,11 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
     home_url = urls.origin(start_url) + "/"
     if entry["mode"] == "unreachable":
         governing, stop = entry, entry["reason"]
-    elif not run.allowed(home_url):
+    elif not run.allowed(home_url, robots_deadline):
         governing, stop = entry, "robots.txt disallows the site root for this audit's user agent"
     else:
-        home = run.fetcher.get(home_url, may_follow=lambda u: run.allowed(u))
+        home = run.fetcher.get(home_url, deadline=robots_deadline,
+                               may_follow=lambda u: run.allowed(u, robots_deadline))
         if home.status is None:
             governing, stop = entry, "home page unreachable: %s" % home.error
             run.error(home_url, "fetch", home.error or "no response")
@@ -394,7 +411,7 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         else:
             final = urls.normalise(home.final_url) or home_url
             resolved_origin = urls.origin(final)
-            governing = run.robots_for(final.split(":", 1)[0], urls.netloc(final))
+            governing = run.robots_for(final.split(":", 1)[0], urls.netloc(final), robots_deadline)
             if governing["mode"] == "unreachable":
                 stop, home = governing["reason"], None
             elif home.status in fetch.REDIRECT_STATUSES:
@@ -415,9 +432,11 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
     # -- 2. capabilities ---------------------------------------------------------
     if no_render:
         renderer, render_note = None, "rendering disabled (--no-render)"
+    elif renderer is None and not policy.local_host:
+        render_note = "live rendering disabled: the browser cannot enforce the collector's request policy"
     elif renderer is None:
         binary, note = render.find_browser()
-        renderer = render.Renderer(binary, fetch.USER_AGENT) if binary else None
+        renderer = render.Renderer(binary, fetch.USER_AGENT, fixture_origin=policy.origin) if binary else None
         render_note = note
         if renderer is not None and not renderer.probe():
             render_note, renderer = renderer.unavailable_reason, None
@@ -426,6 +445,7 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         if not getattr(renderer, "available", False):
             renderer = None
     js_render = renderer is not None
+    render_remaining = budgets["render_s"]
     egress, egress_note = _probe_egress(no_egress)
     if not js_render:
         run.degrade("render", render_note or "no browser available",
@@ -456,8 +476,12 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         if js_render:
             # The shell of a client-rendered site carries few links; the
             # rendered home page is where its navigation actually is.
-            render_results[home_key] = renderer.render(home.final_url)
-            if render_results[home_key][0]:
+            render_started = time.monotonic()
+            result = render.render_many(renderer, [home.final_url], render_remaining).get(home.final_url)
+            render_remaining = max(0, render_remaining - (time.monotonic() - render_started))
+            if result is not None:
+                render_results[home_key] = result
+            if result and result[0]:
                 for link in extract.parse_document(render_results[home_key][0], home.final_url)["resolved_links"]:
                     frontier.add(link, "nav")
 
@@ -549,7 +573,7 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                 seen.add(frontier.kind.get(key))
                 bucket.append(key)
             render_results.update(render.render_many(renderer, first_of_type + rest,
-                                                    budgets["render_s"]))
+                                                    render_remaining))
 
 
     if refused_home is not None:
@@ -574,9 +598,8 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                     "ua_probe is empty because nothing was probed, not because serving is uniform")
 
     # -- 6. assemble pages -------------------------------------------------------
-    pages, first_with_text, claim_notes = [], {}, []
+    pages, claim_notes = [], []
     render_failed = render_skipped = 0
-    render_duplicates = []
     for key, response, doc in kept:
         rendered = {"available": False, "text_len": None, "text_hash": None, "text_path": None,
                     "headings": [], "delta_ratio": None}
@@ -592,10 +615,6 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
             if html:
                 rdoc = extract.parse_document(html, response.final_url)
                 rendered_text = rdoc["text"]
-                if rdoc["text_hash"] in first_with_text:
-                    render_duplicates.append((key, first_with_text[rdoc["text_hash"]]))
-                    continue
-                first_with_text[rdoc["text_hash"]] = key
                 delta = None
                 if rdoc["text_len"]:
                     delta = round(max(0.0, (rdoc["text_len"] - doc["text_len"]) / rdoc["text_len"]), 3)
@@ -618,10 +637,6 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
             claims.from_headings(doc["headings"], page["page_type"], page["url"], claim_notes)
             claims.from_text(rendered_text or doc["text"], page["url"], claim_notes)
 
-    if render_duplicates:
-        run.error((resolved_origin or "") + "/", "discovery",
-                  "collapsed %d fetched pages whose rendered text duplicated an earlier page: %s"
-                  % (len(render_duplicates), "; ".join("%s = %s" % pair for pair in render_duplicates[:5])))
     if render_failed:
         run.degrade("render", "%d of %d pages failed to render (browser error or timeout)" % (render_failed, len(kept)),
                     "those pages are fetch-only and their raw-versus-rendered comparison is not assessed")
@@ -692,7 +707,7 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         },
         "discovery": {
             "soft_404": soft404,
-            "collapsed_duplicate_text": collapsed_shell + len(aliases) + len(render_duplicates),
+            "collapsed_duplicate_text": collapsed_shell + len(aliases),
             "collapsed_redirect_target": len(redirected),
         },
         "pages": pages,
@@ -705,13 +720,13 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         "well_known": well_known,
         "errors": run.errors,
     }
-    with open(os.path.join(evidence_dir, "evidence.json"), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(evidence, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
+    _write_evidence(os.path.join(evidence_dir, "evidence.json"), evidence)
     return evidence
 
 
 def _page_evidence(key, response, doc, rendered, render_ms, pages_dir, run):
+    if response.truncated:
+        run.error(key, "fetch", "page body was truncated; only the retained prefix was observed")
     entries, truncation = extract.jsonld_entries(doc["jsonld_scripts"], doc["text"])
     for field, kept, total in doc["truncations"] + ([truncation] if truncation else []):
         run.error(key, "extract", "%s truncated to %d of %d on this page" % (field, kept, total))
@@ -832,6 +847,7 @@ def corroborate(workdir, no_egress=False, budgets=None):
     run.degradations = [d for d in evidence["run_context"]["degradations"]
                         if d["what"] not in ("external", "claims")]
     egress, egress_note = _probe_egress(no_egress)
+    evidence["run_context"]["capabilities"]["egress"] = egress
     if egress:
         result, reason = external.probe_external(
             run, evidence, canonical, time.monotonic() + budgets["external_s"], _utc())
@@ -846,6 +862,9 @@ def corroborate(workdir, no_egress=False, budgets=None):
         # block that did run, and the report contradicts itself.
         evidence["run_context"]["corroboration"]["method"] = result["method"]
     else:
+        evidence["external"] = {"attempted": False, "method": "none", "frontier_size": 0,
+                                "truncated": False, "origins": [], "hits": []}
+        evidence["run_context"]["corroboration"]["method"] = "none"
         run.degrade("external", egress_note or "no third-party egress",
                     "corroboration rules are not assessed: nothing off-site could be reached")
     if not canonical:
@@ -856,9 +875,7 @@ def corroborate(workdir, no_egress=False, budgets=None):
     # Pass 2 is observation too, off-site. Left at pass 1's clock, the report's
     # elapsed time would omit the external probe.
     evidence["run_context"]["finished_at"] = _utc()
-    with open(evidence_path, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(evidence, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
+    _write_evidence(evidence_path, evidence)
     return evidence
 
 
@@ -871,6 +888,7 @@ def main(argv=None):
     parser.add_argument("--max-pages", type=int, default=DEFAULT_MAX_PAGES)
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--no-egress", action="store_true")
+    parser.add_argument("--allow-local", action="store_true", help="allow the explicit trusted loopback fixture")
     args = parser.parse_args(argv)
     if args.corroborate:
         corroborate(args.workdir, no_egress=args.no_egress)
@@ -878,7 +896,7 @@ def main(argv=None):
     if not args.url:
         parser.error("--url is required unless --corroborate is given")
     collect(args.url, args.workdir, max_pages=args.max_pages,
-            no_render=args.no_render, no_egress=args.no_egress)
+            no_render=args.no_render, no_egress=args.no_egress, allow_local=args.allow_local)
     return 0
 
 

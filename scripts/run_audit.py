@@ -59,7 +59,8 @@ def main(argv=None):
     parser.add_argument("--out", required=True, help="run directory, for example runs/<slug>/")
     parser.add_argument("--collect-only", action="store_true", help="stop after the evidence bundle")
     parser.add_argument("--no-render", action="store_true", help="never use a browser")
-    parser.add_argument("--no-egress", action="store_true", help="never contact third-party hosts")
+    parser.add_argument("--no-egress", action="store_true", help="limit HTTP requests to the exact input origin")
+    parser.add_argument("--allow-local", action="store_true", help="allow the explicit trusted loopback fixture")
     parser.add_argument("--max-pages", type=int, default=30, metavar="N")
     parser.add_argument("--summary", action="store_true", help="also print a per-page table")
     args = parser.parse_args(argv)
@@ -71,7 +72,7 @@ def main(argv=None):
     command = [sys.executable, PIPELINE, "--url", args.url, "--workdir", args.out,
                "--max-pages", str(args.max_pages)]
     for flag, on in (("--collect-only", args.collect_only), ("--no-render", args.no_render),
-                     ("--no-egress", args.no_egress)):
+                     ("--no-egress", args.no_egress), ("--allow-local", args.allow_local)):
         if on:
             command.append(flag)
     started = time.monotonic()

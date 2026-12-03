@@ -75,7 +75,8 @@ def normalise(url, base=None):
         return None
     scheme = parts.scheme.lower()
     host = (parts.hostname or "").lower()
-    if scheme not in ("http", "https") or not host:
+    if (scheme not in ("http", "https") or not host or parts.username is not None
+            or parts.password is not None or any(c in host for c in "\\% \t\r\n")):
         return None
     if ":" in host:
         host = "[%s]" % host

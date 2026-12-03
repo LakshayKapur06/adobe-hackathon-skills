@@ -140,8 +140,8 @@ def render(report):
         out += ["", "## Terms used in this report", ""]
         out += ["- **%s:** %s" % (term, meaning) for term, meaning in used]
     out += ["", "## How this audit was run", "",
-            "- Read-only: every request was a GET, robots.txt was obeyed for this site and for every other site "
-            "consulted, and nothing on the site was changed.",
+            "- Collection policy: the HTTP collector uses GET and checks robots.txt before requesting content. "
+            "Browser rendering is restricted to trusted local fixtures.",
             "- Sampling: %s; %s." % (run["sampling"]["strategy"], ", ".join(
                 "%s %d of %d" % (s["page_type"], s["sampled"], s["discovered"]) for s in run["sampling"]["strata"])
                 or "no pages"),

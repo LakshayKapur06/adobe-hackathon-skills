@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "audit-orchestrator" / "scripts"))
@@ -260,6 +261,35 @@ class TestProactive(unittest.TestCase):
 
 
 class TestRunSurvivesADiagnosticFailure(unittest.TestCase):
+    def test_incomplete_diagnostic_cannot_silently_omit_its_rules(self):
+        fixture = ROOT / "tests" / "fixtures" / "evidence" / "minimal.evidence.json"
+        real = subprocess.run
+
+        def incomplete(command, *args, **kwargs):
+            if any("answerability" in str(part) for part in command):
+                pathlib.Path(command[command.index("--out") + 1]).write_text(
+                    '{"findings":[],"not_assessed":[],"checks_passed":[]}', encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(command, 0)
+            return real(command, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(run_mod.subprocess, "run", incomplete):
+            self.assertEqual(run_mod.run(None, work, evidence_file=str(fixture)), 0)
+            report = json.loads((pathlib.Path(work) / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(Validator(SCHEMAS["report.schema.json"], SCHEMAS).errors(report), [])
+        expected = run_mod.rule_ids("answerability")
+        unavailable = [item for item in report["not_assessed"] if item["rule_id"] in expected]
+        self.assertEqual({item["rule_id"] for item in unavailable}, set(expected))
+        self.assertTrue(all("did not complete" in item["reason"] for item in unavailable))
+
+    def test_reused_output_directory_leaves_previous_report_intact(self):
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(run_mod.subprocess, "run") as invoke:
+            previous = pathlib.Path(work) / "report.json"
+            previous.write_text("previous report", encoding="utf-8")
+            self.assertEqual(run_mod.run("https://example.com", work, collect_only=True), 1)
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous report")
+            invoke.assert_not_called()
+
     def test_a_crashing_diagnostic_becomes_not_assessed(self):
         from test_runner import FixtureSite
         real = subprocess.run
@@ -272,7 +302,7 @@ class TestRunSurvivesADiagnosticFailure(unittest.TestCase):
         run_mod.subprocess.run = flaky
         try:
             with FixtureSite() as site, tempfile.TemporaryDirectory() as work:
-                status = run_mod.run(site.base, work, no_render=True, no_egress=True)
+                status = run_mod.run(site.base, work, no_render=True, no_egress=True, allow_local=True)
                 report = json.loads((pathlib.Path(work) / "report.json").read_text(encoding="utf-8"))
         finally:
             run_mod.subprocess.run = real

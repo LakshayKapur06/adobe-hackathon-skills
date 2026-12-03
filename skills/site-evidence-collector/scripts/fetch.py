@@ -14,6 +14,7 @@ can refuse a hop that leaves the site or that robots.txt disallows.
 
 import datetime
 import http.client
+import ipaddress
 import re
 import socket
 import ssl
@@ -23,6 +24,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+
+import urls
 
 ROBOTS_TOKEN = "agent-readiness-audit"
 USER_AGENT = ("agent-readiness-audit/0.1 (read-only website audit; respects robots.txt; "
@@ -75,6 +78,59 @@ class Response:
 _TIMING = threading.local()
 
 
+class NetworkPolicy:
+    """Authorize an origin before DNS and a concrete peer before connecting."""
+
+    def __init__(self, audit_url=None, no_egress=False, allow_local=False):
+        self.origin = urls.origin(audit_url) if audit_url else None
+        self.no_egress = no_egress
+        self.local_host = urls.host(audit_url) if allow_local and audit_url else None
+        if self.local_host and self.local_host != "localhost":
+            try:
+                if not ipaddress.ip_address(self.local_host).is_loopback:
+                    self.local_host = None
+            except ValueError:
+                self.local_host = None
+
+    def permits(self, url):
+        normalized = urls.normalise(url)
+        if not normalized:
+            return False
+        same_origin = urls.origin(normalized) == self.origin
+        return same_origin or (not self.no_egress and urls.host(normalized) != self.local_host)
+
+    def connect(self, address, timeout, source_address):
+        host, port = address
+        local = host.lower() == self.local_host
+        deadline = time.monotonic() + timeout
+        peers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        for _, _, _, _, sockaddr in peers:
+            ip = ipaddress.ip_address(sockaddr[0])
+            if getattr(ip, "ipv4_mapped", None) is not None:
+                ip = ip.ipv4_mapped
+            permitted = ip.is_loopback if local else ip.is_global and not ip.is_multicast
+            if not permitted:
+                raise PermissionError("destination address is outside the allowed network scope")
+        # Connect to the checked numeric address. HTTPConnection retains the
+        # original host for the HTTP Host header and HTTPS certificate validation.
+        last_error = None
+        for family, kind, protocol, _, sockaddr in peers:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("connection deadline exhausted")
+            sock = socket.socket(family, kind, protocol)
+            try:
+                sock.settimeout(remaining)
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(sockaddr)
+                return sock
+            except OSError as exc:
+                last_error = exc
+                sock.close()
+        raise last_error or OSError("no usable destination address")
+
+
 class _TimedHTTPConnection(http.client.HTTPConnection):
     def connect(self):
         started = time.monotonic()
@@ -94,13 +150,31 @@ class _TimedHTTPSConnection(http.client.HTTPSConnection):
 
 
 class _TimedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, policy):
+        super().__init__()
+        self.policy = policy
+
+    def _connection(self, host, **kwargs):
+        connection = _TimedHTTPConnection(host, **kwargs)
+        connection._create_connection = self.policy.connect
+        return connection
+
     def http_open(self, req):
-        return self.do_open(_TimedHTTPConnection, req)
+        return self.do_open(self._connection, req)
 
 
 class _TimedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, policy):
+        super().__init__()
+        self.policy = policy
+
+    def _connection(self, host, **kwargs):
+        connection = _TimedHTTPSConnection(host, **kwargs)
+        connection._create_connection = self.policy.connect
+        return connection
+
     def https_open(self, req):
-        return self.do_open(_TimedHTTPSConnection, req, context=self._context)
+        return self.do_open(self._connection, req, context=self._context)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -110,7 +184,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def inflate(raw, encoding):
+def inflate(raw, encoding, limit=MAX_BODY_BYTES):
     """Decompress a gzip or deflate body, keeping what a truncated stream yields.
 
     A body cut at MAX_BODY_BYTES ends mid-stream, and a one-shot decompressor
@@ -122,15 +196,11 @@ def inflate(raw, encoding):
     for wbits in ((16 + zlib.MAX_WBITS,) if encoding == "gzip" else (zlib.MAX_WBITS, -zlib.MAX_WBITS)):
         decompressor = zlib.decompressobj(wbits)
         try:
-            data = decompressor.decompress(raw)
+            data = decompressor.decompress(raw, limit + 1)
         except zlib.error:
             continue
-        try:
-            data += decompressor.flush()
-        except zlib.error:
-            pass
-        return data
-    return raw
+        return data[:limit], len(data) > limit or not decompressor.eof
+    return b"", True
 
 
 def _decode(body, content_type):
@@ -152,10 +222,12 @@ def _decode(body, content_type):
 
 
 class Fetcher:
-    def __init__(self, user_agent=USER_AGENT, timeout=10.0):
+    def __init__(self, user_agent=USER_AGENT, timeout=10.0, policy=None):
         self.user_agent = user_agent
         self.timeout = timeout
-        self._opener = urllib.request.build_opener(_NoRedirect, _TimedHTTPHandler, _TimedHTTPSHandler)
+        self.policy = policy or NetworkPolicy()
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect,
+                                                   _TimedHTTPHandler(self.policy), _TimedHTTPSHandler(self.policy))
         self._guard = threading.Lock()
         self._host_locks = {}
         self._last_request = {}
@@ -180,7 +252,7 @@ class Fetcher:
             if response.status in REDIRECT_STATUSES and location:
                 nxt = urllib.parse.urljoin(current, location)
                 chain.append(current)
-                if may_follow is not None and not may_follow(nxt):
+                if not self.policy.permits(nxt) or may_follow is None or not may_follow(nxt):
                     response.final_url = nxt
                     break
                 current = nxt
@@ -204,6 +276,9 @@ class Fetcher:
 
     def _get_once(self, url, deadline, user_agent):
         response = Response(url)
+        if not self.policy.permits(url):
+            response.error = "destination blocked by network policy"
+            return response
         netloc = urllib.parse.urlsplit(url).netloc.lower()
         with self._lock_for(netloc):
             delay = self._delays.get(netloc, 0.0)
@@ -238,8 +313,8 @@ class Fetcher:
                 response.connect_ms = _TIMING.connect_ms
                 response.status = handle.getcode() if hasattr(handle, "getcode") else handle.code
                 response.headers = {k.lower(): v for k, v in (handle.headers or {}).items()}
-                raw = handle.read(MAX_BODY_BYTES + 1) if hasattr(handle, "read") else b""
-                handle.close()
+                with handle:
+                    raw = handle.read(MAX_BODY_BYTES + 1)
             except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError,
                     http.client.HTTPException, ssl.SSLError, OSError, ValueError) as exc:
                 response.error = "%s: %s" % (type(exc).__name__, getattr(exc, "reason", exc))
@@ -251,7 +326,8 @@ class Fetcher:
                 raw, response.truncated = raw[:MAX_BODY_BYTES], True
             encoding = response.headers.get("content-encoding", "").lower()
             if encoding in ("gzip", "deflate"):
-                raw = inflate(raw, encoding)
+                raw, decoded_truncated = inflate(raw, encoding)
+                response.truncated = response.truncated or decoded_truncated
             response.body = raw
             response.content_type = response.headers.get("content-type")
             response.text = _decode(raw, response.content_type)

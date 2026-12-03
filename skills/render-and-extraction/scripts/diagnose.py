@@ -83,7 +83,7 @@ def action(summary, what, where, why, how, mechanism, success, effort):
 
 
 NO_BROWSER = {"reason": "no browser was available, so no page could be rendered and compared with its server response",
-              "enable_hint": "install a Chromium-based browser (Chrome, Edge or Chromium) and re-run without --no-render"}
+              "enable_hint": "replay a bundle with approved rendered evidence, or use Chromium with a trusted loopback fixture"}
 
 
 def first_segment(url):
@@ -209,7 +209,7 @@ def rnd_001(evidence, workdir, out):
                       "server text hidden with CSS counts as present in the server response",
                       "delta_ratio >= 0.8 and >= 200 characters gained, above the measured hydrated-widget band",
                       "pages outside the render budget excluded from numerator and denominator",
-                      "rendered duplicates collapsed by the collector"],
+                      "each comparison uses the fetched and rendered evidence for the same page"],
             exceptions=["single dependent page on a server-rendered site: template share of 50% required",
                         "dynamic rendering for crawlers: undetectable, confidence medium unless the server text is empty"],
             symptom=("invisible", "misrepresented")))

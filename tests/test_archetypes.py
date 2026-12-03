@@ -146,7 +146,8 @@ def run_variant(name, variant):
     workdir = tempfile.mkdtemp(prefix="archetype-%s-" % name)
     server_spec = dict(spec.get("server", {}), **variant.get("server", {}))
     with ArchetypeServer(name, server_spec) as server:
-        status = pipeline.run(server.base, workdir, no_render=not variant.get("render", False), no_egress=True)
+        status = pipeline.run(server.base, workdir, no_render=not variant.get("render", False),
+                              no_egress=True, allow_local=True)
     report_path = pathlib.Path(workdir) / "report.json"
     evidence_path = pathlib.Path(workdir) / "evidence" / "evidence.json"
     report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else None

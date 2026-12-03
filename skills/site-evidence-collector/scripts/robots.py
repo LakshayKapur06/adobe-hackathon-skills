@@ -117,7 +117,11 @@ def _normalise(value):
     case-insensitively (RFC 3986 2.1): %2b and %2B are the same octet.
     """
     encoded = "".join(ch if ord(ch) < 128 else urllib.parse.quote(ch, safe="") for ch in value)
-    return _PERCENT.sub(lambda m: m.group(0).upper(), encoded)
+    def normalise_escape(match):
+        char = chr(int(match.group(0)[1:], 16))
+        return char if char in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~" else match.group(0).upper()
+
+    return _PERCENT.sub(normalise_escape, encoded)
 
 
 @functools.lru_cache(maxsize=8192)
