@@ -34,10 +34,11 @@ about the same page — the worst failure mode available to an auditor.
 | `workdir` | yes | All output is written here and nowhere else. |
 | `max_pages` | no | Pages to sample. Default 30. |
 | `no_render` | no | Never use a browser, even if one is installed. |
-| `no_egress` | no | Never contact a third-party host. |
+| `no_egress` | no | Restrict HTTP requests to the exact input origin. |
+| `allow_local` | no | Permit the supplied trusted loopback fixture and its browser rendering. |
 
 Run it as `scripts/collect.py --url <site> --workdir <dir>` with
-`--max-pages N`, `--no-render` or `--no-egress` as needed. Stage budgets and
+`--max-pages N`, `--no-render`, `--no-egress` or `--allow-local` as needed. Stage budgets and
 overrun behaviour are fixed in `references/budgets.md`.
 
 ## Procedure
@@ -56,7 +57,7 @@ overrun behaviour are fixed in `references/budgets.md`.
    `unspecified` means no group applies at all, and is never reported for a
    crawler a `*` group covers.
 
-3. **Probe capabilities.** Look for a Chromium-family browser — the
+3. **Probe capabilities.** For trusted loopback fixtures, look for a Chromium-family browser — the
    `CHROME_PATH`, `CHROMIUM_PATH` or `BROWSER_PATH` override first, then the
    PATH, then each platform's standard install locations — and confirm it
    actually renders. Check whether third-party egress is possible. Capability
@@ -81,13 +82,14 @@ overrun behaviour are fixed in `references/budgets.md`.
    the path, rather than inlining page text into the bundle. A capped list that
    overflows is recorded in `errors[]`, never truncated silently.
 
-6. **Render, read-only, where a browser works.** Navigate and dump the DOM, at
+6. **Render trusted loopback fixtures.** Navigate and dump the DOM, at
    most three pages at once within 60s for the stage, one page of every page
    type first. Each page gets a capped attempt; only a page that yields under
    500 characters of text gets a second attempt with a short quiet period, for
-   content a client-rendered page assembles after the load event. The browser is
-   given nothing but a URL, so it cannot click, type, submit or inject. A page
-   that still fails is fetch-only and counted in a degradation; a render failure
+   content a client-rendered page assembles after the load event. Run this only
+   on fixtures you control because page JavaScript can issue its own requests.
+   Public-site rendering is disabled until the browser has an enforced request
+   policy. A page that fails to render is fetch-only and counted in a degradation. A render failure
    never fails the run. `references/budgets.md` gives the exact caps.
 
 7. **Probe user-agent-conditional serving, twice and no more.** Request the
@@ -161,8 +163,9 @@ consequences:
 
 ## Guardrails
 
-Read-only GET requests only. Never submit a form, never traverse a login, never
-click, and never retry more than once, and then only after a transient failure.
+The HTTP collector issues GET requests only. It checks the destination before
+connecting and checks robots.txt on page redirects. Retry at most once after a
+transient failure.
 One request at a time per host, spaced by the host's `Crawl-delay`. Respect
 robots.txt for the audited domain and for every third-party domain fetched.
 Identify honestly in the User-Agent.

@@ -184,9 +184,8 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   script on nearly every European site and one publisher's wall alone added
   31,188 characters to every rendered page (D38);
   pages the render budget did not reach are left out of both numerator and
-  denominator and the finding states how many were compared; a page whose
-  rendered text merely duplicates another page's never reaches `pages[]`,
-  because the collector collapses rendered duplicates (D15).
+  denominator and the finding states how many were compared. Distinct fetched
+  URLs retain their own metadata even when they share a rendered text sidecar.
 - **Legitimate exceptions:** an application that is deliberately a tool rather
   than a document, such as a web app behind a sign-in, has nothing to be
   retrieved; not detectable from the bundle, and not excepted, since the text

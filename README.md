@@ -9,10 +9,10 @@ It is built on the three-gate account of how a machine uses a page: it has to be
 **pick out and trust** the fact someone asked for. Each diagnostic owns one link
 of that chain, plus the visitor who arrives at the end of it.
 
-Recommend-only and read-only. No skill modifies the audited site, submits a
-form, traverses a login, or sends anything but polite GET requests, and
-robots.txt is obeyed for the audited domain and for every third-party domain
-consulted.
+The public-site collector uses GET requests and checks robots.txt before
+fetching pages. It checks the destination on every connection and restricts
+connections to public addresses by default. Chromium rendering is available
+for explicitly trusted loopback fixtures.
 
 ## For judges: where to look, in order
 
@@ -40,13 +40,12 @@ install and no service to call: point the entrypoint at a URL and it writes the
 report.
 
 The host needs Python 3.8 or newer and outbound HTTPS from wherever the scripts
-run. A Chromium-family browser is optional and raises coverage. Where a host
-cannot provide one of those, the marketplace still works:
+run. The audit can also diagnose previously collected evidence:
 
 | The host cannot… | What happens |
 |---|---|
-| run a browser | Every render comparison is reported as not assessed with what would enable it; everything else runs (`samples/spa-shell-no-browser/`) |
-| reach third-party hosts | Corroboration is not assessed; the whole on-site audit still runs (`--no-egress`) |
+| collect browser evidence | Render comparisons are reported as not assessed (`samples/spa-shell-no-browser/`) |
+| reach third-party hosts | Corroboration is not assessed. Use `--no-egress` to collect from one explicit origin. |
 | reach the network from the sandbox at all | The agent fetches with its own tools and passes the bundle: `scripts/run.py --evidence <bundle>` runs diagnosis, arbitration, severity and both reports unchanged |
 | run scripts at all | Each skill's `references/rules.md` is the specification the script implements, in one fixed 14-field block per rule, and each `SKILL.md` procedure is written to be followed by hand |
 
@@ -60,19 +59,17 @@ The entrypoint's own procedure is `skills/audit-orchestrator/scripts/run.py`;
 
 | Option | Effect |
 |---|---|
-| `--no-render` | never use a browser, even if one is installed |
-| `--no-egress` | never contact a third-party host |
+| `--no-render` | skip browser rendering for a trusted fixture |
+| `--no-egress` | restrict HTTP requests to the supplied scheme, host and port, including redirects |
+| `--allow-local` | allow the supplied trusted loopback fixture and enable Chromium rendering if available |
 | `--max-pages N` | pages to sample (default 30) |
 | `--summary` | also print a per-page table |
 
-Two capabilities are optional and independent. A Chromium-family browser (found
-on PATH, in standard install locations, or via `CHROME_PATH`) lets the audit
-compare what a fetcher receives with what a browser builds. Network access to
-public records lets it compare the site's claims with Wikipedia and Wikidata.
-Without either, the whole on-site audit still runs, and every check that needed
-the missing capability is listed as not assessed, with what would enable it,
-never as a pass. Run one audit at a time: the renderer shares the CPU. Audits of
-real sites finished in 14 to 186 seconds, inside the five-minute limit.
+Use a fresh output directory for each run. To audit a site with
+`--no-egress`, supply its final HTTPS origin if its usual entry URL redirects
+to another origin. Public-site runs can corroborate claims against Wikipedia
+and Wikidata when egress is available. Checks that require missing evidence
+appear as not assessed.
 
 ## What you get
 

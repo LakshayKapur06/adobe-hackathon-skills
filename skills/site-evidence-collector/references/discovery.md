@@ -118,10 +118,10 @@ two runs over one site must produce the same bundle. The outcome:
 load-bearing.** Every URL it drops counts once in
 `discovery.collapsed_duplicate_text`.
 
-- **Rendering available:** pages are deduplicated by their *rendered* text.
-  Raw identity across distinct URLs is never a reason to skip a page; it is the
-  observation itself, and render-and-extraction needs those pages present to
-  make it.
+- **Rendering available:** distinct fetched URLs keep separate observations,
+  including status and indexing directives. Identical rendered text shares a
+  hash-addressed sidecar. Raw identity across URLs can itself be evidence for
+  render-and-extraction.
 - **Rendering unavailable:** a URL whose raw text matches the soft-404 baseline
   contributes no distinct content. It is not counted in `crawl.fetched` and not
   placed in any stratum. That count is what lets a rule tell a genuinely small

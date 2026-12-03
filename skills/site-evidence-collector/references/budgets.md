@@ -2,8 +2,8 @@
 
 The handout requires a typical audit to finish in under five minutes. A budget
 that is merely hoped for is not a budget, so every stage has an explicit
-allowance and an explicit overrun behaviour. Overrun never fails the run; it
-narrows the claim and says so in the report. The figures are the `BUDGETS` table
+allowance and an overrun behaviour. Once first-pass evidence exists, exhausted
+stages can narrow coverage and record it in the report. The figures are the `BUDGETS` table
 in `scripts/collect.py` and the diagnosis reserve in the orchestrator's `run.py`.
 
 | Stage | Budget | On overrun |
@@ -15,11 +15,11 @@ in `scripts/collect.py` and the diagnosis reserve in the orchestrator's `run.py`
 | User-agent probe | 15s, two URLs | Fewer identities are probed; an absent entry means unprobed, never "served nothing". |
 | Off-site probe | 90s | Partial results, `external.truncated = true`, and the frontier size still reported. |
 | Diagnosis and synthesis | 25s | Six diagnostics over one local file, then assembly: no network. A diagnostic that fails or times out costs only its own rules, reported as `not_assessed`. |
-| **Global** | **300s**, enforced by the orchestrator | Whatever completed is reported; the rest becomes `not_assessed` with reason `budget_exhausted`. |
+| **Pipeline** | **300s** for collection and diagnostic subprocesses | The run fails if the first collector process times out before it completes. The orchestrator keeps completed first-pass evidence if corroboration times out and marks diagnostics that exhaust their remaining time as `not_assessed`. Final report assembly runs after the diagnostics. |
 
-The stage budgets sum to 300s exactly. They are not expected to all be spent: on
-the sites this build was verified against, audits run one at a time finished in
-14 to 186 seconds.
+The stage budgets sum to 300s. The orchestrator gives each subprocess only the
+applicable remaining time. Process startup, cleanup and final report assembly
+can add time.
 
 ## Why the numbers are these numbers
 
