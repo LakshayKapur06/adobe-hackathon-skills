@@ -73,10 +73,11 @@ def from_jsonld(entries, url, out):
     """Structured self-description: the least interpretive source available.
 
     ``jsonld[].values`` is already a flat dotted-path map, so nothing is
-    re-parsed here. The entry's own declared type decides what a bare ``name``
-    means, because Product.name and Organization.name are different claims.
+    re-parsed here. The entry's declared types can identify what a bare ``name``
+    means. When several entity types could own it, the name is ambiguous.
     """
-    organizations = [entry for entry in entries if entry.get("type") in ORG_TYPES]
+    typed_entries = [(entry, set(entry.get("types", [entry.get("type")]))) for entry in entries]
+    organizations = [entry for entry, types in typed_entries if types & ORG_TYPES]
     page_host = urls.host(url)
     same_hosts = {page_host, urls.twin_netloc(page_host)}
     matching_organizations = []
@@ -89,8 +90,9 @@ def from_jsonld(entries, url, out):
         elif not subject and len(organizations) == 1:
             matching_organizations.append(entry)
     founding_subject = matching_organizations[0] if len(matching_organizations) == 1 else None
-    for entry in entries:
-        declared = entry.get("type") or ""
+    for entry, types in typed_entries:
+        is_organization = bool(types & ORG_TYPES)
+        is_product = bool(types & PRODUCT_TYPES)
         values = entry.get("values") or {}
         address = []
         for path, value in sorted(values.items()):
@@ -106,13 +108,13 @@ def from_jsonld(entries, url, out):
                 # Top-level only. A nested name belongs to a nested entity --
                 # brand.name, author.name, seller.name -- and the declared type
                 # of the outer entry says nothing about any of them.
-                if declared in ORG_TYPES:
+                if is_organization and not (is_product or "Person" in types):
                     _add(out, "legal_name", value, url, path, "jsonld")
-                elif declared in PRODUCT_TYPES:
+                elif is_product and not (is_organization or "Person" in types):
                     _add(out, "product_name", value, url, path, "jsonld")
             elif leaf == "slogan":
                 _add(out, "tagline", value, url, path, "jsonld")
-            elif path == "foundingDate" and entry is founding_subject:
+            elif path == "foundingDate" and entry is founding_subject and not (is_product or "Person" in types):
                 year = _YEAR_IN.search(value)
                 if year:
                     _add(out, "founded_year", year.group(1), url, path, "jsonld")

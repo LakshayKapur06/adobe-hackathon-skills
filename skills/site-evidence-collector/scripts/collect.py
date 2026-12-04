@@ -4,7 +4,7 @@ Stages, each under its own budget (../references/budgets.md): robots.txt and
 origin resolution, capability probe, soft-404 probe, the agent-facing discovery
 files, sitemaps, a stratified crawl, and rendering. The output is
 ``<workdir>/evidence/evidence.json`` plus the extracted-text sidecars under
-``<workdir>/evidence/pages/``, and nothing else.
+``<workdir>/evidence/pages/``, plus a separate coverage and timing record.
 
 Observed content is data. Nothing fetched here changes what this module does,
 beyond supplying which in-scope URL to request next.
@@ -32,9 +32,10 @@ import render  # noqa: E402
 import robots  # noqa: E402
 import urls  # noqa: E402
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "2.0.0"
 BUDGETS = {"global_s": 300, "robots_s": 15, "well_known_s": 5, "crawl_s": 90,
            "render_s": 60, "ua_probe_s": 15, "external_s": 90}
+CHECKPOINT_INTERVAL_S = 10
 
 # The identities the user-agent probe sends: (label, robots token, header).
 #
@@ -91,6 +92,25 @@ class Run:
         self.errors = []
         self.degradations = []
         self.robots = {}
+        self.stages = {}
+        self.attempts = {}
+        self.sampling_end = "home_unavailable"
+        self.render_outcomes = {}
+
+    def timed(self, stage, started):
+        self.stages[stage] = round(self.stages.get(stage, 0) + time.monotonic() - started, 3)
+
+    def attempt(self, url, outcome, response=None):
+        self.attempts[url] = {
+            "url": url, "outcome": outcome,
+            "status": response.status if response is not None else None,
+            "final_url": urls.normalise(response.final_url) if response is not None else None,
+            "truncated": response.truncated if response is not None else False,
+        }
+
+    def coverage(self):
+        return {"stages_seconds": self.stages, "page_attempts": list(self.attempts.values()),
+                "sampling_end": self.sampling_end, "render_outcomes": self.render_outcomes}
 
     def error(self, url, stage, message):
         self.errors.append({"url": url, "stage": stage, "message": message})
@@ -121,17 +141,26 @@ class Run:
         return entry
 
     def allowed(self, url, deadline=None, token=None):
+        return self.gate(url, deadline, token) is None
+
+    def gate(self, url, deadline=None, token=None, cached=False):
+        """Explain an admission decision, optionally using only known robots policy."""
         normal = urls.normalise(url)
         if normal is None or not self.policy.permits(url):
-            return False
-        entry = self.robots_for(normal.split(":", 1)[0], urls.netloc(normal), deadline)
+            return "blocked_by_policy"
+        entry = (self.robots.get(urls.origin(normal)) if cached
+                 else self.robots_for(normal.split(":", 1)[0], urls.netloc(normal), deadline))
+        if entry is None:
+            return "robots_unchecked"
         if entry["mode"] == "unreachable":
-            return False
+            return "robots_unavailable"
         if entry["robots"] is None:
-            return True
+            return None
         path = urls.path_and_query(url)
-        return (entry["robots"].allowed(path, (fetch.ROBOTS_TOKEN,))
-                and (token is None or entry["robots"].allowed(path, (token,))))
+        if not (entry["robots"].allowed(path, (fetch.ROBOTS_TOKEN,))
+                and (token is None or entry["robots"].allowed(path, (token,)))):
+            return "blocked_by_robots"
+        return None
 
 
 def _is_html(response):
@@ -173,17 +202,22 @@ def _write_sidecar(pages_dir, text):
 
 
 def _write_evidence(path, evidence):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
-                                     dir=os.path.dirname(path)) as handle:
-        temporary = handle.name
+    handle = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                         dir=os.path.dirname(path))
+    temporary = handle.name
     try:
-        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+        with handle:
             json.dump(evidence, handle, indent=2, ensure_ascii=False)
             handle.write("\n")
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def _unrendered():
+    return {"available": False, "text_len": None, "text_hash": None, "text_path": None,
+            "headings": [], "delta_ratio": None}
 
 
 def _same_site(run, origin, deadline):
@@ -376,7 +410,7 @@ def _alias_of(key, response, doc, kept):
 
 
 def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egress=False,
-            renderer=None, fetcher=None, budgets=None, allow_local=False):
+            renderer=None, fetcher=None, budgets=None, allow_local=False, recheck_plan=None):
     """Observe ``url`` and write the evidence bundle under ``workdir``. Returns it."""
     budgets = dict(BUDGETS, **(budgets or {}))
     start_url = urls.normalise(url if "://" in url else "https://" + url)
@@ -388,8 +422,10 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
     evidence_dir = os.path.join(workdir, "evidence")
     pages_dir = os.path.join(evidence_dir, "pages")
     os.makedirs(pages_dir)
+    checkpoint_path = os.path.join(evidence_dir, "checkpoint.json")
     scheme, input_netloc = start_url.split(":", 1)[0], urls.netloc(start_url)
-    robots_deadline = time.monotonic() + budgets["robots_s"]
+    stage_started = time.monotonic()
+    robots_deadline = stage_started + budgets["robots_s"]
 
     # -- 1. robots.txt first, then the origin ----------------------------------
     resolved_origin, home, governing, stop = None, None, None, None
@@ -397,18 +433,24 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
     stop_impact = "no first-party pages were fetched; every page-level rule is not assessed"
     entry = run.robots_for(scheme, input_netloc, robots_deadline)
     home_url = urls.origin(start_url) + "/"
+    home_gate = run.gate(home_url, robots_deadline)
     if entry["mode"] == "unreachable":
         governing, stop = entry, entry["reason"]
-    elif not run.allowed(home_url, robots_deadline):
+        run.attempt(home_url, "robots_unavailable")
+    elif home_gate is not None:
         governing, stop = entry, "robots.txt disallows the site root for this audit's user agent"
+        run.attempt(home_url, home_gate)
     else:
         home = run.fetcher.get(home_url, deadline=robots_deadline,
                                may_follow=lambda u: run.allowed(u, robots_deadline))
         if home.status is None:
             governing, stop = entry, "home page unreachable: %s" % home.error
+            run.attempt(home_url, "timeout" if "budget" in (home.error or "") else "fetch_failed", home)
             run.error(home_url, "fetch", home.error or "no response")
             home = None
         else:
+            run.attempt(home_url, "redirect" if home.status in fetch.REDIRECT_STATUSES else
+                        "fetched" if home.ok else "http_error", home)
             final = urls.normalise(home.final_url) or home_url
             resolved_origin = urls.origin(final)
             governing = run.robots_for(final.split(":", 1)[0], urls.netloc(final), robots_deadline)
@@ -428,8 +470,81 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                 refused_home, home = home, None
     if stop:
         run.degrade("crawl", stop, stop_impact)
+    run.timed("robots_and_origin", stage_started)
+
+    frontier = discover.Frontier(urls.netloc(resolved_origin) if resolved_origin else input_netloc)
+    kept, collapsed_shell, aliases, redirected, crawl_errors = [], 0, [], [], 0
+    well_known, sitemap_records, render_results, ua_probe = [], [], {}, []
+    soft404 = {"detected": False, "baseline_text_hash": None, "probe_paths": []}
+    baseline = None
+    js_render = egress = False
+    raw_pages = {}
+    home_key = None
+
+    def raw_page(key, response, doc):
+        if key not in raw_pages:
+            raw_pages[key] = _page_evidence(key, response, doc, pages_dir, run, is_entry=key == home_key)
+        return raw_pages[key]
+
+    def build_bundle(pages, candidates, graph, partial=False):
+        degradations = list(run.degradations)
+        if partial:
+            degradations.append({"what": "crawl", "reason": "collection stopped before the final bundle",
+                                 "impact": "only saved observations were assessed"})
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "site": {"input": url, "resolved_origin": resolved_origin,
+                     "registrable_domain": urls.registrable_domain(urls.host(resolved_origin or start_url)),
+                     "detected_locales": list(dict.fromkeys(p["lang"] for p in pages if p["lang"]))},
+            "run_context": {
+                "started_at": _utc(started), "finished_at": _utc(),
+                "capabilities": {"js_render": js_render and not partial, "egress": egress and not partial,
+                                 "renderer": renderer.label if js_render and not partial else None},
+                "budgets": {k: budgets[k] for k in ("global_s", "crawl_s", "render_s", "external_s")},
+                "degradations": degradations,
+                "corroboration": {"method": "none", "provider_unavailable": []},
+            },
+            "robots": robots.evidence_block(governing["url"], governing["status"], governing["fetched"],
+                                            governing["mode"], governing["robots"], governing["parse_reason"]),
+            "sitemaps": sitemap_records,
+            "crawl": {
+                "discovered": len(frontier), "fetched": len(pages),
+                "blocked_by_robots": sum(1 for u in frontier.order
+                                         if run.gate(u, cached=True) == "blocked_by_robots"),
+                "errors": crawl_errors,
+                "sampling": {"strategy": "stratified:" + (
+                    "+".join(s for s in ("sitemap", "nav", "linkgraph", "recheck") if s in frontier.sources) or "none"),
+                    "strata": _strata(frontier, pages)},
+            },
+            "discovery": {"soft_404": soft404, "collapsed_duplicate_text": collapsed_shell + len(aliases),
+                          "collapsed_redirect_target": len(redirected)},
+            "pages": pages, "link_graph": graph, "claim_candidates": candidates, "canonical_claims": [],
+            "external": {"attempted": False, "method": "none", "frontier_size": 0, "truncated": False,
+                         "origins": [], "hits": []},
+            "ua_probe": ua_probe, "well_known": well_known, "errors": run.errors,
+        }
+
+    def checkpoint():
+        pages = [raw_page(key, response, doc) for key, response, doc in kept]
+        graph = {"edges": [], "orphans": [], "max_depth_from_home": None}
+        _write_evidence(checkpoint_path, {"evidence": build_bundle(pages, [], graph, partial=True),
+                                          "collection": run.coverage()})
+
+    if home is not None or refused_home is not None:
+        observed_home = home if home is not None else refused_home
+        home_key = frontier.add(observed_home.final_url, "nav") or urls.normalise(observed_home.final_url) or home_url
+        if home is not None and frontier.kind.get(home_key) == "other":
+            frontier.kind[home_key] = "home"
+        home_doc = _parse(observed_home, observed_home.final_url)
+        kept.append((home_key, observed_home, home_doc))
+        if refused_home is not None:
+            crawl_errors += 1
+        else:
+            run.sampling_end = None
+    checkpoint()
 
     # -- 2. capabilities ---------------------------------------------------------
+    stage_started = time.monotonic()
     if no_render:
         renderer, render_note = None, "rendering disabled (--no-render)"
     elif renderer is None and not policy.local_host:
@@ -453,32 +568,35 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
     if not egress:
         run.degrade("external", egress_note or "no third-party egress",
                     "corroboration rules are not assessed: nothing off-site could be reached")
-    # A stage that cannot run leaves its array empty and says so in a
-    # degradation, so an empty array can never be read as a measurement that
-    # found nothing.
-    frontier = discover.Frontier(urls.netloc(resolved_origin) if resolved_origin else input_netloc)
-    kept, collapsed_shell, aliases, redirected, crawl_errors = [], 0, [], [], 0
-    well_known, sitemap_records, render_results, ua_probe = [], [], {}, []
-    soft404 = {"detected": False, "baseline_text_hash": None, "probe_paths": []}
-    baseline = None
+    run.timed("capabilities", stage_started)
 
     if home is not None:
         origin = resolved_origin
-        home_key = frontier.add(home.final_url, "nav") or urls.normalise(home.final_url)
+        recheck_pages = {}
+        if recheck_plan and recheck_plan["origin"] == origin:
+            # Reserve room before a large sitemap can fill the frontier.
+            for previous in recheck_plan["urls"]:
+                normal = urls.normalise(previous)
+                if normal and normal != home_key and urls.origin(normal) == origin:
+                    target = frontier.add(normal, "recheck")
+                    if target:
+                        recheck_pages[target] = None
         # -- 3. soft-404, agent-facing files, sitemaps -------------------------------
+        stage_started = time.monotonic()
         soft404 = _soft404_probe(run, origin, robots_deadline + budgets["well_known_s"])
         baseline = soft404["baseline_text_hash"]
         well_known = _well_known(run, origin, time.monotonic() + budgets["well_known_s"], baseline)
         sitemap_records = _sitemaps(run, origin, governing, frontier, robots_deadline)
-        home_doc = _parse(home, home.final_url)
         for link in home_doc["resolved_links"]:
             frontier.add(link, "nav")
+        run.timed("discovery", stage_started)
         if js_render:
             # The shell of a client-rendered site carries few links; the
             # rendered home page is where its navigation actually is.
             render_started = time.monotonic()
             result = render.render_many(renderer, [home.final_url], render_remaining).get(home.final_url)
             render_remaining = max(0, render_remaining - (time.monotonic() - render_started))
+            run.timed("render", render_started)
             if result is not None:
                 render_results[home_key] = result
             if result and result[0]:
@@ -490,10 +608,11 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
         # itself the final form of a page already held is never fetched, and a
         # redirect hop onto one is never followed.
         held = {home_key}
-        sampler = discover.Sampler(frontier)
+        sampler = discover.Sampler(frontier, recheck_pages)
         sampler.mark(home_key)
-        kept.append((home_key, home, home_doc))
-        crawl_deadline = time.monotonic() + budgets["crawl_s"]
+        stage_started = time.monotonic()
+        crawl_deadline = stage_started + budgets["crawl_s"]
+        next_checkpoint = stage_started + CHECKPOINT_INTERVAL_S
         in_scope = (frontier.origin, frontier.twin)
 
         def follow(hop):
@@ -502,23 +621,32 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                     and run.allowed(hop, crawl_deadline))
 
         while len(kept) < max_pages and time.monotonic() < crawl_deadline:
+            if time.monotonic() >= next_checkpoint:
+                checkpoint()
+                next_checkpoint = time.monotonic() + CHECKPOINT_INTERVAL_S
             target = sampler.next()
             if target is None:
                 break
             if target in held:
                 redirected.append((target, target))
+                run.attempt(target, "already_observed")
                 continue
-            if not run.allowed(target, crawl_deadline):
+            gate = run.gate(target, crawl_deadline)
+            if gate is not None:
+                run.attempt(target, gate)
                 continue
             response = run.fetcher.get(target, deadline=crawl_deadline, may_follow=follow)
             if response.status is None:
-                if "budget" not in (response.error or ""):
+                exhausted = "budget" in (response.error or "")
+                run.attempt(target, "timeout" if exhausted else "fetch_failed", response)
+                if not exhausted:
                     crawl_errors += 1
                     run.error(target, "fetch", response.error or "no response")
                 continue
             final = urls.normalise(response.final_url) or target
             if final in held:
                 redirected.append((target, final))
+                run.attempt(target, "already_observed", response)
                 continue
             if not response.ok and response.status not in fetch.REDIRECT_STATUSES:
                 # Every refusal counts, not only a 5xx. A run that is answered
@@ -530,18 +658,28 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                 # Rendering is unavailable, so this copy of the shell adds no
                 # distinct content: it is not a page and not a stratum member.
                 collapsed_shell += 1
+                run.attempt(target, "duplicate_shell", response)
                 continue
             alias = None if js_render else _alias_of(target, response, doc, kept)
             if alias:
                 aliases.append((target, alias))
+                run.attempt(target, "canonical_alias", response)
                 continue
             for link in doc["resolved_links"]:
                 frontier.add(link, "linkgraph")
             kept.append((target, response, doc))
             held.add(final)
-        if time.monotonic() >= crawl_deadline and len(kept) < max_pages and sampler.next() is not None:
+            run.attempt(target, "redirect" if response.status in fetch.REDIRECT_STATUSES else
+                        "fetched" if response.ok else "http_error", response)
+        run.timed("crawl", stage_started)
+        if len(kept) >= max_pages:
+            run.sampling_end = "page_limit"
+        elif time.monotonic() >= crawl_deadline and sampler.next() is not None:
+            run.sampling_end = "time_budget"
             run.degrade("crawl", "the %ss crawl budget ran out after %d page%s" % (budgets["crawl_s"], len(kept), "" if len(kept) == 1 else "s"),
                         "fewer pages were sampled than requested; every finding states its denominator")
+        else:
+            run.sampling_end = "frontier_exhausted"
         if collapsed_shell:
             run.error(origin + "/", "discovery",
                       "collapsed %d of %d fetched URLs whose server response matched the soft-404 "
@@ -557,52 +695,51 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
             run.error(origin + "/", "discovery",
                       "collapsed %d URLs whose final URL after redirects was already held: %s"
                       % (len(redirected), "; ".join("%s -> %s" % pair for pair in redirected[:5])))
+        checkpoint()
 
         # -- 5. rendering ----------------------------------------------------------
         if js_render:
+            stage_started = time.monotonic()
             # One page of every type first, then the rest. The budget cannot
             # cover every page of a large sample, so what it does cover is
             # chosen rather than whatever the crawl happened to reach first:
             # a raw-versus-rendered baseline is worth most when every template
             # has one, and worth least when nine pages of one template have it.
-            pending = [(key, doc) for key, response, doc in kept
+            pending = [key for key, response, _ in kept
                        if key not in render_results and response.ok and _is_html(response)]
-            first_of_type, rest, seen = [], [], set()
-            for key, _ in pending:
+            priority, first_of_type, rest, seen = [], [], [], set()
+            for key in pending:
+                if key in recheck_pages:
+                    priority.append(key)
+                    seen.add(frontier.kind.get(key))
+                    continue
                 bucket = first_of_type if frontier.kind.get(key) not in seen else rest
                 seen.add(frontier.kind.get(key))
                 bucket.append(key)
-            render_results.update(render.render_many(renderer, first_of_type + rest,
+            render_results.update(render.render_many(renderer, priority + first_of_type + rest,
                                                     render_remaining))
-
-
-    if refused_home is not None:
-        # Recorded, not crawled. The refusal is a fact about the site, and
-        # pages[] with a status and an empty body is where a rule can read it
-        # as a typed field instead of parsing a degradation message. It enters
-        # the frontier too: we did discover this URL, and a bundle reporting
-        # more pages fetched than discovered describes no possible crawl.
-        key = frontier.add(refused_home.final_url, "nav") or urls.normalise(refused_home.final_url) or home_url
-        kept.append((key, refused_home, _parse(refused_home, refused_home.final_url)))
-        crawl_errors += 1      # one URL fetched, one refusal: never a clean crawl
+            run.timed("render", stage_started)
 
     # -- 5b. user-agent-conditional serving ----------------------------------------
     # Outside the crawl block on purpose. A home page that refused us is the
     # single most informative case this probe has: "they served a browser and
     # refused us" is a finding, and it is unreachable from a crawl that stopped.
     if governing is not None and governing["mode"] != "unreachable" and kept:
+        stage_started = time.monotonic()
         ua_probe = _ua_probe(run, governing, _probe_targets(kept, kept[0][0]),
-                             time.monotonic() + budgets["ua_probe_s"])
+                             stage_started + budgets["ua_probe_s"])
+        run.timed("user_agent_probe", stage_started)
     if not ua_probe:
         run.degrade("ua-probe", "no URL could be probed under any user agent",
                     "ua_probe is empty because nothing was probed, not because serving is uniform")
 
     # -- 6. assemble pages -------------------------------------------------------
+    stage_started = time.monotonic()
     pages, claim_notes = [], []
     render_failed = render_skipped = 0
     for key, response, doc in kept:
-        rendered = {"available": False, "text_len": None, "text_hash": None, "text_path": None,
-                    "headings": [], "delta_ratio": None}
+        rendered = _unrendered()
+        render_outcome = "unavailable"
         render_ms, rendered_text = None, None
         if js_render and response.ok and _is_html(response):
             # Neither a non-2xx page nor a non-HTML resource is rendered. The
@@ -621,14 +758,23 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                 rendered = {"available": True, "text_len": rdoc["text_len"], "text_hash": rdoc["text_hash"],
                             "text_path": _write_sidecar(pages_dir, rdoc["text"]),
                             "headings": rdoc["headings"], "delta_ratio": delta}
+                render_outcome = "rendered"
             elif failure and "budget" in failure:
+                render_outcome = "time_budget"
                 render_skipped += 1
                 run.error(key, "render", failure)
             else:
+                render_outcome = "failed"
                 render_failed += 1
                 run.error(key, "render", failure or "the browser returned no DOM")
-        pages.append(_page_evidence(key, response, doc, rendered, render_ms, pages_dir, run))
-        page = pages[-1]
+        elif not response.ok or not _is_html(response):
+            render_outcome = "not_html_or_unsuccessful"
+        run.render_outcomes[key] = render_outcome
+        page = raw_page(key, response, doc)
+        page["rendered"] = rendered
+        page["timing"]["render_ms"] = render_ms
+        page["provenance"]["method"] = "render" if rendered["available"] else "fetch"
+        pages.append(page)
         if page["status"] and 200 <= page["status"] <= 299:
             # Candidates come from the page as recorded: the rendered text when
             # there is any, because a client-rendered site states its claims
@@ -674,64 +820,24 @@ def collect(url, workdir, max_pages=DEFAULT_MAX_PAGES, no_render=False, no_egres
                     "claim_candidates is empty because nothing matched, not because the site "
                     "makes no claims; identity and corroboration rules are not assessed")
 
-    evidence = {
-        "schema_version": SCHEMA_VERSION,
-        "site": {
-            "input": url,
-            "resolved_origin": resolved_origin,
-            "registrable_domain": urls.registrable_domain(urls.host(resolved_origin or start_url)),
-            "detected_locales": list(dict.fromkeys(p["lang"] for p in pages if p["lang"])),
-        },
-        "run_context": {
-            "started_at": _utc(started),
-            "finished_at": _utc(),
-            "capabilities": {"js_render": js_render, "egress": egress,
-                             "renderer": renderer.label if js_render else None},
-            "budgets": {k: budgets[k] for k in ("global_s", "crawl_s", "render_s", "external_s")},
-            "degradations": run.degradations,
-            "corroboration": {"method": "none", "provider_unavailable": []},
-        },
-        "robots": robots.evidence_block(governing["url"], governing["status"], governing["fetched"],
-                                        governing["mode"], governing["robots"], governing["parse_reason"]),
-        "sitemaps": sitemap_records,
-        "crawl": {
-            "discovered": len(frontier),
-            "fetched": len(pages),
-            "blocked_by_robots": sum(1 for u in frontier.order if not run.allowed(u)),
-            "errors": crawl_errors,
-            "sampling": {
-                "strategy": "stratified:" + ("+".join(s for s in ("sitemap", "nav", "linkgraph")
-                                                      if s in frontier.sources) or "none"),
-                "strata": _strata(frontier, pages),
-            },
-        },
-        "discovery": {
-            "soft_404": soft404,
-            "collapsed_duplicate_text": collapsed_shell + len(aliases),
-            "collapsed_redirect_target": len(redirected),
-        },
-        "pages": pages,
-        "link_graph": _link_graph(frontier, kept, pages, run),
-        "claim_candidates": claim_candidates,
-        "canonical_claims": [],
-        "external": {"attempted": False, "method": "none", "frontier_size": 0, "truncated": False,
-                     "origins": [], "hits": []},
-        "ua_probe": ua_probe,
-        "well_known": well_known,
-        "errors": run.errors,
-    }
+    graph = _link_graph(frontier, kept, pages, run)
+    evidence = build_bundle(pages, claim_candidates, graph)
+    run.timed("assemble_evidence", stage_started)
+    _write_evidence(os.path.join(evidence_dir, "collection.json"), run.coverage())
     _write_evidence(os.path.join(evidence_dir, "evidence.json"), evidence)
+    os.unlink(checkpoint_path)
     return evidence
 
 
-def _page_evidence(key, response, doc, rendered, render_ms, pages_dir, run):
+def _page_evidence(key, response, doc, pages_dir, run, is_entry=False):
     if response.truncated:
         run.error(key, "fetch", "page body was truncated; only the retained prefix was observed")
     entries, truncation = extract.jsonld_entries(doc["jsonld_scripts"], doc["text"])
     for field, kept, total in doc["truncations"] + ([truncation] if truncation else []):
         run.error(key, "extract", "%s truncated to %d of %d on this page" % (field, kept, total))
-    url_type, url_confidence = discover.classify_url(key)
-    page_type, confidence = discover.refine(url_type, url_confidence, [e["type"] for e in entries])
+    page_type, confidence = discover.classify_page(
+        key, [t for entry in entries for t in entry["types"]], is_entry=is_entry and response.ok,
+    )
     modified, published = extract.schema_dates(entries)
     obstructions = list(doc["obstructions"])
     if any(e["values"].get("isAccessibleForFree", "").lower() == "false" for e in entries) and \
@@ -761,7 +867,7 @@ def _page_evidence(key, response, doc, rendered, render_ms, pages_dir, run):
                 "text_path": _write_sidecar(pages_dir, doc["text"]), "headings": doc["headings"],
                 "anchors": doc["anchors"], "links": doc["links"], "images": doc["images"],
                 "tables": doc["tables"], "iframes": doc["iframes"], "forms": doc["forms"]},
-        "rendered": rendered,
+        "rendered": _unrendered(),
         "jsonld": entries,
         "microdata_or_rdfa": doc["microdata_or_rdfa"],
         "text": {"visible_excerpt": extract.excerpt(doc["text"]), "word_count": doc["word_count"],
@@ -773,8 +879,8 @@ def _page_evidence(key, response, doc, rendered, render_ms, pages_dir, run):
                   "http_last_modified": headers.get("last-modified")},
         "obstructions": obstructions,
         "timing": {"ttfb_ms": response.ttfb_ms, "connect_ms": response.connect_ms, "fetch_ms": response.fetch_ms,
-                   "render_ms": render_ms},
-        "provenance": {"layer": "first_party", "method": "render" if rendered["available"] else "fetch"},
+                   "render_ms": None},
+        "provenance": {"layer": "first_party", "method": "fetch"},
     }
 
 
@@ -889,6 +995,7 @@ def main(argv=None):
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--no-egress", action="store_true")
     parser.add_argument("--allow-local", action="store_true", help="allow the explicit trusted loopback fixture")
+    parser.add_argument("--recheck-plan", action="store_true", help="read the orchestrator's follow-up plan from stdin")
     args = parser.parse_args(argv)
     if args.corroborate:
         corroborate(args.workdir, no_egress=args.no_egress)
@@ -896,7 +1003,8 @@ def main(argv=None):
     if not args.url:
         parser.error("--url is required unless --corroborate is given")
     collect(args.url, args.workdir, max_pages=args.max_pages,
-            no_render=args.no_render, no_egress=args.no_egress, allow_local=args.allow_local)
+            no_render=args.no_render, no_egress=args.no_egress, allow_local=args.allow_local,
+            recheck_plan=json.load(sys.stdin) if args.recheck_plan else None)
     return 0
 
 

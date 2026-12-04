@@ -415,7 +415,7 @@
     "finished_at": "2026-09-06T09:00:07Z",
     "started_at": "2026-09-06T09:00:00Z"
   },
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "site": {
     "detected_locales": [
       "en"

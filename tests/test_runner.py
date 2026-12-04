@@ -69,6 +69,7 @@ class TestRunner(unittest.TestCase):
     def test_full_run_writes_valid_evidence_and_report(self):
         result, report, evidence = run_audit("--summary")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(evidence["schema_version"], "2.0.0")
         self.assertEqual(Validator(REGISTRY["evidence.schema.json"], REGISTRY).errors(evidence), [])
         self.assertEqual(Validator(REGISTRY["report.schema.json"], REGISTRY).errors(report), [])
         # The fixture is a clean site: no defect and no risk. The orchestrator's
@@ -120,16 +121,32 @@ class TestDiagnoseAnExistingBundle(unittest.TestCase):
     def test_a_bundle_alone_produces_the_whole_report(self):
         import shutil
         import run as run_mod
-        with tempfile.TemporaryDirectory() as work:
-            shutil.copytree(str(ROOT / "tests" / "fixtures" / "evidence"), str(pathlib.Path(work) / "evidence"))
-            bundle = str(pathlib.Path(work) / "evidence" / "evidence.json")
-            shutil.move(str(pathlib.Path(work) / "evidence" / "minimal.evidence.json"), bundle)
-            self.assertEqual(run_mod.main(["--evidence", bundle]), 0)
-            report = json.loads((pathlib.Path(work) / "report.json").read_text(encoding="utf-8"))
-            self.assertFalse(Validator(REGISTRY["report.schema.json"], REGISTRY).errors(report))
-            self.assertTrue((pathlib.Path(work) / "report.md").is_file())
-            outcomes = {x["rule_id"] for key in ("findings", "not_assessed", "checks_passed") for x in report[key]}
-            self.assertEqual(len(outcomes), 24, "every rule still reaches an outcome")
+        for version in ("1.0.0", "2.0.0"):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as work:
+                work = pathlib.Path(work)
+                bundle_dir = work / "evidence"
+                shutil.copytree(ROOT / "tests/fixtures/evidence", bundle_dir)
+                bundle = (bundle_dir / "minimal.evidence.json").rename(bundle_dir / "evidence.json")
+                if version == "2.0.0":
+                    evidence = json.loads(bundle.read_text(encoding="utf-8"))
+                    evidence["schema_version"] = version
+                    for page in evidence["pages"]:
+                        for node in page["jsonld"]:
+                            node["types"] = [node["type"]]
+                    org = evidence["pages"][0]["jsonld"][0]
+                    org["type"] = "Article"
+                    org["types"] = ["Article", "Organization", "Thing"]
+                    bundle.write_text(json.dumps(evidence), encoding="utf-8")
+                saved = bundle.read_bytes()
+                self.assertEqual(run_mod.main(["--evidence", str(bundle)]), 0)
+                self.assertEqual(bundle.read_bytes(), saved)
+                report = json.loads((work / "report.json").read_text(encoding="utf-8"))
+                self.assertFalse(Validator(REGISTRY["report.schema.json"], REGISTRY).errors(report))
+                self.assertFalse(any(d["what"] == "text evidence" for d in report["run_context"]["degradations"]))
+                self.assertTrue((work / "report.md").is_file())
+                outcomes = [x["rule_id"] for key in ("findings", "not_assessed", "checks_passed") for x in report[key]]
+                self.assertEqual((len(outcomes), len(set(outcomes))), (24, 24))
+                self.assertIn("IDM-001", {x["rule_id"] for x in report["checks_passed"]})
 
     def test_url_and_evidence_are_mutually_exclusive(self):
         import run as run_mod

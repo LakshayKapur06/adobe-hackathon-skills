@@ -39,7 +39,8 @@ Principally: `pages[].status`, `pages[].content_type`, `pages[].page_type`,
 `pages[].rendered.text_path`, `pages[].rendered.delta_ratio`,
 `pages[].jsonld[].fields_present`, `discovery.soft_404`,
 `run_context.capabilities.js_render`. The extracted-text sidecars that
-`raw.text_path` and `rendered.text_path` name are part of the bundle.
+`raw.text_path` and `rendered.text_path` name are part of the bundle. The skill
+checks each file against the recorded hash and character count before using it.
 
 ## Procedure
 

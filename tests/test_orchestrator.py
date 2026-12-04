@@ -160,12 +160,32 @@ class TestReportSummaryAndRendering(unittest.TestCase):
                                                        "registrable_domain": None}), "shop.example")
 
     def test_observed_text_cannot_restructure_the_markdown(self):
+        from html import unescape
         import render_report
         report = self.report()
         report["findings"][0]["evidence"] = "line one\n\n## Injected heading\n- injected bullet"
         rendered = render_report.render(report)
         self.assertNotIn("\n## Injected heading", rendered)
-        self.assertIn("line one ## Injected heading - injected bullet", rendered)
+        self.assertIn("line one ## Injected heading - injected bullet", unescape(rendered))
+
+    def test_report_displays_markup_and_urls_as_literal_evidence(self):
+        from html import unescape
+        import render_report
+        report = self.report()
+        sample = '<strong>Label</strong> [details](https://example.invalid) ![caption](https://example.invalid/a) &lt;'
+        finding = report["findings"][0]
+        finding["evidence"] = sample
+        finding["evidence_refs"][0]["url"] = "https://example.invalid/a?x=1&y=2"
+        report["run_context"]["sampling"]["strategy"] = "www.example.invalid **sample**"
+        rendered = render_report.render(report)
+        self.assertNotIn("<strong>", rendered)
+        self.assertNotIn("![caption]", rendered)
+        self.assertNotIn("[details]", rendered)
+        self.assertNotIn("https://example.invalid", rendered)
+        self.assertNotIn("www.example.invalid **sample**", rendered)
+        self.assertIn("**What we saw:** " + sample, unescape(rendered))
+        self.assertIn("https://example.invalid/a?x=1&y=2", unescape(rendered))
+        self.assertEqual(finding["evidence"], sample)
 
 
 class TestProactive(unittest.TestCase):

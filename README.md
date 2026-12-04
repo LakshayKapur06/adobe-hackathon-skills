@@ -71,9 +71,67 @@ to another origin. Public-site runs can corroborate claims against Wikipedia
 and Wikidata when egress is available. Checks that require missing evidence
 appear as not assessed.
 
+New audits save evidence version 2.0.0, including all top-level JSON-LD types
+declared on each recorded node. Existing 1.0.0 evidence bundles can still be
+replayed with the type they originally stored.
+
+### Compare runs after a fix
+
+    python scripts/run_audit.py compare runs/baseline/ runs/after-fix/
+
+Add `--json` for structured results. The comparison checks the saved evidence
+behind findings from either report and labels each source new, still present,
+verified resolved, or unverified. A page can keep its indexing exclusion even
+when fewer affected pages remain and the template-level finding no longer fires.
+
+Save a fresh audit before and after the change with the same URL, settings, and
+rules. To prioritize pages cited by directly comparable rules, add
+`--recheck-from runs/baseline/` to the follow-up audit. For example
+
+    python scripts/run_audit.py --url https://example.com --out runs/after-fix/ --recheck-from runs/baseline/
+
+Use the same crawl flags and collector revision as the baseline. The follow-up
+checks the saved baseline against its recorded hashes. It visits the home page
+first, then prioritizes previously observed pages cited in findings, including
+pages that have dropped out of navigation. It gives those pages priority for
+rendering when available. The same origin, current robots policy, and page
+and time limits still apply. The selected URLs are recorded in `run.json`.
+
+The comparison runs locally from the saved artifacts. Missing or
+incomparable evidence leaves a finding unverified. Older runs without
+`run.json` can still be diagnosed with `--evidence`.
+
+When diagnosing a saved bundle, the audit verifies each referenced text file
+against the saved hash and character count. Missing or changed text cannot
+support a price-rendering verdict. The remaining checks can still use their
+recorded observations. The Markdown report displays website-supplied markup
+as literal text. The original observations remain available in JSON.
+
+| Area | Evidence required to verify a change |
+|---|---|
+| Access | The same robots policy and crawler, successful fetch of a previously failing URL, readable sitemap, or cleared indexing/snippet/canonical directive on the same page. |
+| Rendering | The raw response now contains readable text or a detectable price, with paired browser evidence for rules that require it. |
+| Identity | Valid organization markup, corrected `sameAs` syntax or removal of the reported default links, or parseable JSON-LD on the affected page. |
+| Answerability and dates | Enough headings on the same long page, or readable and structured dates on the same article. |
+| Corroboration and speed | Agreement with the same matched Wikidata record, or a lower sampled median on the same timed URLs. Timing reflects those runs. |
+| Proactive checks | Direct evidence of `/llms.txt` publication or structured dates. The other proactive recommendations require manual evidence. |
+
+Verified crawler traffic, price agreement for a particular variant and
+currency, assistant monitoring, and profile ownership require evidence the
+audit does not collect. Their findings stay unverified in the comparison.
+
 ### Checks before every commit
 
-Enable the staged-file checks in this clone with `git config --local core.hooksPath .githooks`.
+Enable the local Git hook once per clone.
+
+    git config --local core.hooksPath .githooks
+
+If Git's shell finds a different Python interpreter, set the absolute path
+with `git config --local audit.pythonExecutable <path-to-python>`. On systems
+that require an executable bit, set it with `chmod +x .githooks/pre-commit`.
+The hook exports the staged files to a temporary directory and runs
+`python -B scripts/check.py` there. A failing check stops the commit. To run
+the same gate against the working tree, use `python -B scripts/check.py`.
 
 ## What you get
 
@@ -90,6 +148,11 @@ Every run writes, into the `--out` directory:
   `suggested_action`, plus `not_assessed`, `checks_passed` and `run_context`.
 - **`evidence/`** — the observations every finding was drawn from, so any finding
   can be checked against what was actually fetched.
+- **`run.json`** — run status, settings, rule and collector revisions, retained
+  pages, stage timings, and hashes for the saved comparison artifacts.
+  **`evidence/collection.json`** records page-selection outcomes and why
+  rendering or sampling stopped. On a collector timeout, an available valid
+  checkpoint can be used for a partial report. Partial runs cannot verify a fix.
 
 Sample outputs, produced from the fixture sites in this repository, are in
 `samples/`.

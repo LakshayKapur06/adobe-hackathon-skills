@@ -169,7 +169,17 @@ class TestEvidenceBoundaries(unittest.TestCase):
             '{"@type":["Thing","https://schema.org/Article"],"datePublished":"2026-02-30",'
             '"dateModified":"2026-02-28"}'], "")
         self.assertEqual(entries[0]["type"], "Article")
+        self.assertEqual(entries[0]["types"], ["Article", "Thing"])
         self.assertEqual(extract.schema_dates(entries), ("2026-02-28", None))
+
+    def test_jsonld_types_survive_input_order_and_schema_org_aliases(self):
+        node_types = ["Article", "https://schema.org/NewsArticle", "http://schema.org/Article",
+                      "https://example.com/ExternalType"]
+        for order in (node_types, list(reversed(node_types))):
+            with self.subTest(order=order):
+                entries, _ = extract.jsonld_entries([json.dumps({"@type": order})], "")
+                self.assertEqual(entries[0]["type"], "Article")
+                self.assertEqual(entries[0]["types"], ["Article", "NewsArticle", "https://example.com/ExternalType"])
 
     def test_excessive_jsonld_nesting_is_recorded_as_invalid(self):
         entries, _ = extract.jsonld_entries(
@@ -177,6 +187,7 @@ class TestEvidenceBoundaries(unittest.TestCase):
         )
         self.assertEqual(len(entries), 1)
         self.assertFalse(entries[0]["valid"])
+        self.assertEqual(entries[0]["types"], [])
 
     def test_hidden_time_is_not_a_visible_date(self):
         doc = extract.parse_document('<time hidden datetime="2026-02-28">February 28, 2026</time>',
@@ -464,6 +475,16 @@ class TestPageTypeRefinement(unittest.TestCase):
     def test_a_real_about_page_stays_an_about_page(self):
         self.assertEqual(discover.refine("about", 0.6, ["WebPage", "BreadcrumbList"])[0], "about")
 
+    def test_a_help_collection_does_not_look_like_an_individual_article(self):
+        self.assertEqual(discover.classify_url("https://shop.example/blogs/help")[0], "category")
+        self.assertEqual(discover.classify_url("https://shop.example/blogs/help/reading-a-datasheet")[0], "article")
+        self.assertEqual(discover.classify_page("https://shop.example/blogs/help", ["Article"])[0], "article")
+
+    def test_a_versioned_usage_guide_is_documentation(self):
+        for path in ("/en/master/usage/advanced/intl.html", "/fr/v2.1/man/index.html"):
+            self.assertEqual(discover.classify_url("https://docs.example" + path)[0], "doc")
+        self.assertEqual(discover.classify_url("https://shop.example/en/latest/partners")[0], "other")
+
     def test_a_listicle_is_an_article_whatever_the_block_order(self):
         for types in (["ItemList", "NewsArticle"], ["NewsArticle", "ItemList"]):
             with self.subTest(types=types):
@@ -608,7 +629,7 @@ def redirect_site(path, base):
 class RedirectServer(Server):
     """Server, plus the Location header a 301 needs."""
 
-    def __init__(self, respond):
+    def __init__(self, respond, location="/target"):
         super().__init__(respond)
         handler = self.httpd.RequestHandlerClass
         original_send = handler.send_response
@@ -616,11 +637,27 @@ class RedirectServer(Server):
         def send_response(this, code, message=None):
             original_send(this, code, message)
             if code == 301:
-                this.send_header("Location", "/target")
+                this.send_header("Location", location)
         handler.send_response = send_response
 
 
 class TestRedirectKey(unittest.TestCase):
+    def test_the_effective_entry_page_stays_home_after_a_same_origin_redirect(self):
+        landing = "/en/master/"
+
+        def respond(path, _base):
+            if path == "/":
+                return 301, "text/html", b""
+            if path == landing:
+                return 200, "text/html", b"<h1>Documentation landing page</h1>"
+            return 404, "text/plain", b"Not found"
+
+        with RedirectServer(respond, location=landing) as server, tempfile.TemporaryDirectory() as workdir:
+            evidence = collect.collect(server.base, workdir, no_render=True, no_egress=True, allow_local=True)
+            front = evidence["pages"][0]
+            self.assertEqual((front["url"], front["page_type"]), (server.base + landing, "home"))
+        self.assertEqual(evidence["crawl"]["sampling"]["strata"], [{"page_type": "home", "discovered": 1, "sampled": 1}])
+
     def test_a_final_url_already_held_is_never_fetched_again(self):
         with RedirectServer(redirect_site) as server, tempfile.TemporaryDirectory() as workdir:
             evidence = collect.collect(server.base, workdir, no_render=True, no_egress=True, allow_local=True)

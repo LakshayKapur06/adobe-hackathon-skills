@@ -8,6 +8,7 @@ schema.
 """
 
 import copy
+import hashlib
 import importlib.util
 import json
 import pathlib
@@ -39,13 +40,21 @@ class Workdir:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.tmp.name)
         (self.root / "evidence" / "pages").mkdir(parents=True)
-        self.count = 0
 
     def sidecar(self, text):
-        self.count += 1
-        rel = "evidence/pages/%064x.txt" % self.count
-        (self.root / rel).write_text(text, encoding="utf-8")
+        data = text.encode("utf-8")
+        rel = "evidence/pages/%s.txt" % hashlib.sha256(data).hexdigest()
+        (self.root / rel).write_bytes(data)
         return rel
+
+    def product(self, path, raw, rendered_text, rendered=True, fields=()):
+        raw_path, rendered_path = self.sidecar(raw), self.sidecar(rendered_text) if rendered else None
+        observation = page(path, "product", len(raw), len(rendered_text), rendered=rendered,
+                           raw_text_path=raw_path, rendered_text_path=rendered_path, jsonld_fields=fields,
+                           raw_hash="sha256:" + pathlib.Path(raw_path).stem)
+        if rendered:
+            observation["rendered"]["text_hash"] = "sha256:" + pathlib.Path(rendered_path).stem
+        return observation
 
 
 def page(path, page_type="article", raw_len=3000, rendered_len=3050, status=200, content_type="text/html",
@@ -239,8 +248,7 @@ class TestRND003(RuleCase):
 
     def products(self, work, n, raw_text, rendered_text, fields=()):
         return [page("/", "home")] + [
-            page("/products/p%d" % i, "product", 2400, 2600, raw_text_path=work.sidecar(raw_text),
-                 rendered_text_path=work.sidecar(rendered_text), jsonld_fields=fields)
+            work.product("/products/p%d" % i, raw_text, rendered_text, fields=fields)
             for i in range(n)]
 
     def test_hydrated_price_fires(self):
@@ -280,9 +288,32 @@ class TestRND003(RuleCase):
     def test_minority_of_products_does_not_fire(self):
         work = self.work()
         pages = self.products(work, 3, "Shoe.", "Shoe. $99") + [
-            page("/products/q%d" % i, "product", 2400, 2600, raw_text_path=work.sidecar("Shoe $50"),
-                 rendered_text_path=work.sidecar("Shoe $50")) for i in range(4)]
+            work.product("/products/q%d" % i, "Shoe $50", "Shoe $50") for i in range(4)]
         self.assertOutcome(bundle(pages), "RND-003", "passed", work.root)
+
+    def test_unverified_sidecars_cannot_count_as_price_evidence(self):
+        work = self.work()
+        good_pages = self.products(work, 6, "Shoe.", "Shoe. $50")
+        test_page = work.product("/products/special", "Special.", "Special. $80")
+        for fault in ("missing", "hash", "length"):
+            with self.subTest(fault=fault):
+                product = copy.deepcopy(test_page)
+                layer = product["rendered"]
+                if fault == "missing":
+                    layer["text_path"] = "evidence/pages/" + "a" * 64 + ".txt"
+                elif fault == "hash":
+                    layer["text_hash"] = "sha256:" + "a" * 64
+                else:
+                    layer["text_len"] += 1
+                evidence = bundle([*good_pages, product])
+                result = self.run_rules(evidence, work.root)
+                self.assertEqual(self.outcome(result, "RND-003")[0], "not_assessed")
+                reason = next(x["reason"] for x in result["not_assessed"] if x["rule_id"] == "RND-003")
+                self.assertIn("could not be verified", reason)
+                saved = diagnose.sidecar_observations(evidence, work.root)
+                row = diagnose.comparison_evidence(evidence, saved)[-1]
+                self.assertIn(fault, row["sidecar_issues"]["rendered"])
+                self.assertNotIn("rendered_price", row)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,8 @@ _AMBIGUOUS_POLICY = frozenset({"cookies", "cookie", "shipping", "returns", "refu
 POLICY_DEPTH = 2
 _HOME_PATHS = {"/", "/index.html", "/index.htm", "/index.php", "/home", "/default.aspx"}
 _LOCALE = re.compile(r"^[a-z]{2}(?:[-_][a-z]{2})?$")
+_DOC_RELEASE = re.compile(r"^(?:latest|stable|master|main|v?\d+(?:\.\d+){0,2})$")
+_VERSIONED_DOC_SECTIONS = {"usage", "man", "development", "examples", "index"}
 _DATED = re.compile(r"/(?:19|20)\d{2}/(?:0?[1-9]|1[0-2])(?:/|$)")
 _EXTENSION = re.compile(r"\.(?:html?|php|aspx?|jsp)$")
 
@@ -96,6 +98,9 @@ def classify_url(url):
     segments = [_EXTENSION.sub("", s) for s in path.split("/") if s]
     if path in _HOME_PATHS or (len(segments) == 1 and _LOCALE.match(segments[0])):
         return "home", 0.95
+    route = segments[1:] if segments and _LOCALE.fullmatch(segments[0]) else segments
+    if len(route) == 2 and route[0] == "blogs" and route[1] in {"help", "support"}:
+        return "category", 0.6
     shallow = len(segments) <= POLICY_DEPTH
 
     def policy_word(word):
@@ -112,9 +117,20 @@ def classify_url(url):
         for s in segments:
             if _POLICY_WORDS.intersection(re.split(r"[-_]", s)):
                 return "policy", 0.6
+    if (len(segments) >= 3 and _LOCALE.fullmatch(segments[0]) and _DOC_RELEASE.fullmatch(segments[1])
+            and segments[2] in _VERSIONED_DOC_SECTIONS):
+        return "doc", 0.6
     if _DATED.search(path):
         return "article", 0.6
     return "other", 0.3
+
+
+def classify_page(url, jsonld_types, is_entry=False):
+    page_type, confidence = classify_url(url)
+    if is_entry and page_type == "other":
+        # A successful request to the root can land on a versioned or localized home.
+        return "home", 0.95
+    return refine(page_type, confidence, jsonld_types)
 
 
 def refine(url_type, url_confidence, jsonld_types):
@@ -288,8 +304,9 @@ class Sampler:
     /international/article/2026/09/13/x sat deeper and were never sampled.
     """
 
-    def __init__(self, frontier):
+    def __init__(self, frontier, priority=()):
         self.frontier = frontier
+        self.priority = iter(priority)
         self.attempted = set()
         self.picked = {}
         self.picked_sections = {}
@@ -298,6 +315,9 @@ class Sampler:
         self.attempted.add(url)
 
     def next(self):
+        for url in self.priority:
+            if url not in self.attempted:
+                return self._pick(url)
         candidates = {}
         for url in self.frontier.order:
             if url not in self.attempted:
@@ -310,6 +330,11 @@ class Sampler:
             sections.setdefault(section_of(url), []).append(url)
         section = min(sections, key=lambda s: (self.picked_sections.get((page_type, s), 0), -len(sections[s]), s))
         url = min(sections[section], key=_sample_key)
+        return self._pick(url)
+
+    def _pick(self, url):
+        page_type = self.frontier.kind[url]
+        section = section_of(url)
         self.attempted.add(url)
         self.picked[page_type] = self.picked.get(page_type, 0) + 1
         self.picked_sections[(page_type, section)] = self.picked_sections.get((page_type, section), 0) + 1

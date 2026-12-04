@@ -42,6 +42,7 @@ the evidence schema. The repository's build gate enforces both directions.
 - `pages[].provenance.layer`
 - `pages[].provenance.method`
 - `pages[].jsonld[].type`
+- `pages[].jsonld[].types`
 - `pages[].jsonld[].fields_present`
 - `pages[].dates.visible_dates`
 - `pages[].dates.schema_date_published`
@@ -156,7 +157,7 @@ punctuation. A value that fails is dropped; if the name fails, there is no panel
   organization type, and no JSON-LD node on any sampled page declares
   `sameAs`.
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].jsonld[].type`, `pages[].jsonld[].fields_present`,
+  `pages[].jsonld[].type`, `pages[].jsonld[].types`, `pages[].jsonld[].fields_present`,
   `canonical_claims[].kind`, `canonical_claims[].entity_ambiguity`,
   `pages[].fetched_at`, `pages[].provenance.layer`, `pages[].provenance.method`.
 - **Threshold:** one qualifying organization node. Justification: whether an

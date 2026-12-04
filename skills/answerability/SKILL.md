@@ -34,7 +34,7 @@ to judge whether a fact is current or corroborated; that is
 and never the network.
 
 Principally: `pages[].status`, `pages[].page_type`, `pages[].text.word_count`,
-`pages[].raw.headings`, `pages[].jsonld[].type`.
+`pages[].raw.headings`, `pages[].jsonld[].types` and the v1 fallback `pages[].jsonld[].type`.
 
 ## Procedure
 

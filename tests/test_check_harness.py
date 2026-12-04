@@ -194,6 +194,24 @@ class TestFindingInvariants(unittest.TestCase):
 
 
 class TestLiteValidator(unittest.TestCase):
+    def test_evidence_type_list_is_required_only_in_v2(self):
+        evidence = gate.read_json(str(ROOT / "tests/fixtures/evidence/minimal.evidence.json"))
+        validator = Validator(EVIDENCE, REGISTRY)
+        nodes = [node for page in evidence["pages"] for node in page["jsonld"]]
+        self.assertTrue(validator.is_valid(evidence))
+
+        evidence["schema_version"] = "2.0.0"
+        self.assertFalse(validator.is_valid(evidence))
+        for node in nodes:
+            node["types"] = [node["type"]]
+        self.assertTrue(validator.is_valid(evidence))
+
+        nodes[0]["types"].append(1)
+        self.assertFalse(validator.is_valid(evidence))
+        nodes[0]["types"].pop()
+        evidence["schema_version"] = "1.0.0"
+        self.assertFalse(validator.is_valid(evidence))
+
     def test_refuses_a_schema_it_cannot_fully_enforce(self):
         with self.assertRaises(UnsupportedKeyword):
             Validator({"type": "object", "propertyNames": {"pattern": "^a"}})

@@ -20,7 +20,7 @@ import re
 from urllib.parse import quote, urlsplit
 
 SKILL = "access-and-indexability"
-SUPPORTED_SCHEMA_MAJOR = "1"
+SUPPORTED_SCHEMA_MAJORS = ("1", "2")
 
 RETRIEVAL_AGENTS = ("OAI-SearchBot", "PerplexityBot", "Claude-SearchBot", "Googlebot", "Bingbot")
 TRAINING_AGENTS = ("GPTBot", "ClaudeBot", "CCBot", "Google-Extended")
@@ -376,10 +376,27 @@ def template_directive_rule(ctx, out, rule_id, tokens, scopes, eligible, confide
         emit(types, affected, members, breadth, confidence)
 
 
-def acc_003(ctx, out):
-    def eligible(page):
-        return not (page["canonical"] is not None and not page["canonical_self"])
+def index_candidate(page):
+    return page["canonical"] is None or page["canonical_self"]
 
+
+def index_observations(evidence):
+    """Use the same scoped directive parser for diagnostics and verification."""
+    pages = []
+    for p in evidence["pages"]:
+        primary = is_2xx(p["status"]) and p["page_type"] in PRIMARY_TYPES
+        indexing = sorted(directives(p, INDEX_SCOPES) & set(NOINDEX_TOKENS))
+        pages.append({"url": p["url"], "page_type": p["page_type"],
+                      "eligible": primary and index_candidate(p), "directives": indexing,
+                      "snippet_eligible": primary and not indexing,
+                      "snippet_directives": sorted(directives(p, SNIPPET_SCOPES) & set(NOSNIPPET_TOKENS))})
+    robots = evidence["robots"]
+    return {"pages": pages, "retrieval_agents": {
+        agent: bool(named_groups(robots["groups"], agent)) for agent in RETRIEVAL_AGENTS
+    }}
+
+
+def acc_003(ctx, out):
     def confidence_for(types, affected):
         return "high" if len(affected) >= 3 or types == ["home"] else "medium"
 
@@ -415,7 +432,7 @@ def acc_003(ctx, out):
             exceptions=["editorial noindex on single pages: at least 2 pages and 50% of the type required",
                         "syndicated copies pointing elsewhere by canonical: excluded"]))
 
-    template_directive_rule(ctx, out, "ACC-003", NOINDEX_TOKENS, INDEX_SCOPES, eligible, confidence_for, emit)
+    template_directive_rule(ctx, out, "ACC-003", NOINDEX_TOKENS, INDEX_SCOPES, index_candidate, confidence_for, emit)
 
 
 def acc_004(ctx, out):
@@ -751,9 +768,8 @@ RULES = (acc_001, acc_002, acc_003, acc_004, acc_005, acc_006, acc_007, acc_008,
 
 def diagnose(evidence):
     version = str(evidence.get("schema_version", ""))
-    if version.split(".")[0] != SUPPORTED_SCHEMA_MAJOR:
-        raise ValueError("unsupported evidence schema_version %r; this skill reads %s.x"
-                         % (version, SUPPORTED_SCHEMA_MAJOR))
+    if version.split(".")[0] not in SUPPORTED_SCHEMA_MAJORS:
+        raise ValueError("unsupported evidence schema_version %r; this skill reads 1.x and 2.x" % version)
     ctx = Context(evidence)
     out = {"findings": [], "not_assessed": [], "passed": []}
     for rule in RULES:
@@ -767,14 +783,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the access-and-indexability rules over an evidence bundle.")
     parser.add_argument("--evidence", required=True, help="path to evidence/evidence.json")
     parser.add_argument("--out", required=True, help="path to write findings/access-and-indexability.json")
+    parser.add_argument("--comparison-evidence", "--index-observations", dest="comparison_evidence",
+                        help="also save the page evidence used to verify indexing directives")
     args = parser.parse_args(argv)
     with open(args.evidence, encoding="utf-8") as handle:
-        result = diagnose(json.load(handle))
+        evidence = json.load(handle)
+    result = diagnose(evidence)
     out_dir = os.path.dirname(os.path.abspath(args.out))
     os.makedirs(out_dir, exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(result, handle, indent=2, sort_keys=True, ensure_ascii=False)
         handle.write("\n")
+    if args.comparison_evidence:
+        with open(args.comparison_evidence, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(index_observations(evidence), handle, indent=2, sort_keys=True)
+            handle.write("\n")
     return 0
 
 

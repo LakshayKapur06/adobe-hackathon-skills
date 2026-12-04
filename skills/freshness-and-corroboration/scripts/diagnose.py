@@ -18,7 +18,7 @@ import os
 import re
 
 SKILL = "freshness-and-corroboration"
-SUPPORTED_SCHEMA_MAJOR = "1"
+SUPPORTED_SCHEMA_MAJORS = ("1", "2")
 
 ARTICLE_CONFIDENCE = 0.8
 STRUCTURED_RECORD = "wikidata.org"
@@ -177,9 +177,8 @@ RULES = (frc_001, frc_002)
 
 def diagnose(evidence):
     version = str(evidence.get("schema_version", ""))
-    if version.split(".")[0] != SUPPORTED_SCHEMA_MAJOR:
-        raise ValueError("unsupported evidence schema_version %r; this skill reads %s.x"
-                         % (version, SUPPORTED_SCHEMA_MAJOR))
+    if version.split(".")[0] not in SUPPORTED_SCHEMA_MAJORS:
+        raise ValueError("unsupported evidence schema_version %r; this skill reads 1.x and 2.x" % version)
     out = {"findings": [], "not_assessed": [], "passed": []}
     for rule in RULES:
         rule(evidence, out)

@@ -19,7 +19,7 @@ import re
 import urllib.parse
 
 SKILL = "identity-and-markup"
-SUPPORTED_SCHEMA_MAJOR = "1"
+SUPPORTED_SCHEMA_MAJORS = ("1", "2")
 
 # schema.org Organization and the subtypes a site is likely to use for itself.
 # Not exhaustive by design: any node carrying logo or sameAs also counts as a
@@ -49,8 +49,12 @@ def ok_pages(evidence):
     return [p for p in evidence["pages"] if is_2xx(p["status"])]
 
 
+def node_types(node):
+    return set(node.get("types", [node["type"]])) - {""}
+
+
 def is_org_node(node):
-    if node["type"] in ORG_TYPES:
+    if node_types(node) & ORG_TYPES:
         return True
     if any(f in ("logo", "sameAs") for f in node["fields_present"]):
         return True
@@ -107,7 +111,7 @@ def idm_001(evidence, out):
         out["passed"].append({"rule_id": "IDM-001", "summary":
                               "Organization identity is stated in JSON-LD on the about page %s" % about[0]["url"]})
         return
-    if any(n["type"] == "Person" for n in home["jsonld"]):
+    if any("Person" in node_types(n) for n in home["jsonld"]):
         out["passed"].append({"rule_id": "IDM-001", "summary":
                               "The home page describes a Person, so organization markup does not apply"})
         return
@@ -123,8 +127,9 @@ def idm_001(evidence, out):
                                     "enable_hint": "check https://%s/ for Organization JSON-LD, or audit %s directly"
                                                    % (parent, parent)})
         return
-    types = sorted({n["type"] for n in home["jsonld"] if n["type"] and TYPE_NAME.match(n["type"])})
-    unnamed = len({n["type"] for n in home["jsonld"] if n["type"] and not TYPE_NAME.match(n["type"])})
+    declared_types = {t for n in home["jsonld"] for t in node_types(n)}
+    types = sorted(t for t in declared_types if TYPE_NAME.match(t))
+    unnamed = len(declared_types) - len(types)
     out["findings"].append(finding(
         "IDM-001", "The home page carries no machine-readable organization identity",
         "The home page's server response has %s and none describes an organization%s; no 2xx about page carries one "
@@ -185,6 +190,24 @@ def platform_account(entry):
     return next((s for s in segments if s in PLATFORM_HANDLES), None)
 
 
+def comparison_evidence(evidence):
+    own_site = (evidence["site"]["registrable_domain"] or "").lower().split(".")[0]
+    observations = []
+    for page in ok_pages(evidence):
+        organizations = [n for n in page["jsonld"] if node_types(n) & ORG_TYPES and n["valid"]]
+        declared = [sameas_entries(n) for n in organizations if "sameAs" in n["fields_present"]]
+        invalid = None
+        if organizations and all(entries is not None for entries in declared):
+            invalid = any(not any(URL.match(entry) for entry in entries)
+                          or any(platform_account(entry) not in (None, own_site) for entry in entries)
+                          for entries in declared)
+            if not invalid and any(not URL.match(entry) for entries in declared for entry in entries):
+                invalid = None  # a partially invalid list cannot establish a fix
+        observations.append({"url": page["url"], "organization": bool(organizations),
+                             "same_as_declared": bool(declared), "invalid_same_as": invalid})
+    return observations
+
+
 def idm_002(evidence, out):
     assessable, broken, borrowed = [], [], []
     own_site = (evidence["site"]["registrable_domain"] or "").lower().split(".")[0]
@@ -193,7 +216,7 @@ def idm_002(evidence, out):
             # Strictly an organization type here: the broader self-description
             # test in is_org_node counts any node with sameAs, which would let an
             # unrelated node's empty sameAs fire this rule.
-            if node["type"] not in ORG_TYPES or "sameAs" not in node["fields_present"]:
+            if not (node_types(node) & ORG_TYPES) or "sameAs" not in node["fields_present"]:
                 continue
             entries = sameas_entries(node)
             if entries is None:
@@ -228,7 +251,7 @@ def idm_002(evidence, out):
     out["findings"].append(finding(
         "IDM-002", "Organization markup declares sameAs links that identify nothing",
         "%s of %s carry an organization node (%s) whose sameAs is declared with %s and not one absolute URL: %s."
-        % (len(pages), plural(total, "2xx page"), sample_node["type"] or "untyped",
+        % (len(pages), plural(total, "2xx page"), min(node_types(sample_node) & ORG_TYPES),
            plural(len(sample_entries), "entry", "entries"), json.dumps(sample_entries[:6])),
         action("Fill sameAs with the organization's real profile URLs, or remove the property until there are some.",
                "Fill sameAs with the organization's real profile URLs, or remove the property.",
@@ -267,7 +290,7 @@ def idm_002_borrowed(evidence, out, borrowed):
         "IDM-002", "Organization sameAs declares the site platform's own profiles as this organization",
         "%s of %s carry an organization node (%s) whose sameAs lists %s: %s. sameAs states that each listed profile "
         "is this same organization, so the markup identifies it with its platform's accounts.%s"
-        % (len(pages), plural(total, "2xx page"), sample_node["type"] or "untyped",
+        % (len(pages), plural(total, "2xx page"), min(node_types(sample_node) & ORG_TYPES),
            "a profile belonging to the %s platform" % platform if len(accounts) == 1
            else "%d profiles belonging to the %s platform" % (len(accounts), platform),
            ", ".join(accounts[:5]),
@@ -297,7 +320,7 @@ def idm_002_borrowed(evidence, out, borrowed):
 
 
 def is_parse_failure(node):
-    return not node["valid"] and not node["type"] and not node["fields_present"]
+    return not node["valid"] and not node_types(node) and not node["fields_present"]
 
 
 def idm_003(evidence, out):
@@ -343,7 +366,7 @@ COMMERCE_TYPES = ("Product", "ProductGroup", "IndividualProduct", "Offer", "Aggr
 
 def marked_price(node):
     """The positive price a commerce node states, or None."""
-    if node["type"] not in COMMERCE_TYPES:
+    if node_types(node).isdisjoint(COMMERCE_TYPES):
         return None
     raw = node["values"].get("offers.price") or node["values"].get("price") or ""
     try:
@@ -406,9 +429,8 @@ RULES = (idm_001, idm_002, idm_003, idm_004)
 
 def diagnose(evidence):
     version = str(evidence.get("schema_version", ""))
-    if version.split(".")[0] != SUPPORTED_SCHEMA_MAJOR:
-        raise ValueError("unsupported evidence schema_version %r; this skill reads %s.x"
-                         % (version, SUPPORTED_SCHEMA_MAJOR))
+    if version.split(".")[0] not in SUPPORTED_SCHEMA_MAJORS:
+        raise ValueError("unsupported evidence schema_version %r; this skill reads 1.x and 2.x" % version)
     out = {"findings": [], "not_assessed": [], "passed": []}
     for rule in RULES:
         rule(evidence, out)
@@ -421,13 +443,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the identity-and-markup rules over an evidence bundle.")
     parser.add_argument("--evidence", required=True, help="path to evidence/evidence.json")
     parser.add_argument("--out", required=True, help="path to write findings/identity-and-markup.json")
+    parser.add_argument("--comparison-evidence", help="also save observations for identity verification")
     args = parser.parse_args(argv)
     with open(args.evidence, encoding="utf-8") as handle:
-        result = diagnose(json.load(handle))
+        evidence = json.load(handle)
+    result = diagnose(evidence)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(result, handle, indent=2, sort_keys=True, ensure_ascii=False)
         handle.write("\n")
+    if args.comparison_evidence:
+        with open(args.comparison_evidence, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(comparison_evidence(evidence), handle, indent=2, sort_keys=True)
+            handle.write("\n")
     return 0
 
 

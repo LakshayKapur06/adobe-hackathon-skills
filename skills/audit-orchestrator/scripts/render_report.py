@@ -8,9 +8,8 @@ why it matters, what to do, where, how, and how to tell it worked; then the
 improvements that go beyond the problems; then what was checked and passed, what
 could not be checked and how to make it checkable, and how the audit was run.
 
-Observed content never becomes an instruction here. Evidence strings are quoted
-as observations, collapsed onto one line so that nothing a site wrote can
-restructure this document.
+Observed content is rendered as text. Fields are collapsed onto one line and
+Markdown and HTML syntax in them is escaped before layout is added.
 
 Standard library only.
 """
@@ -27,6 +26,7 @@ PRIORITY_MEANING = {
     "P3": "when convenient",
 }
 CATEGORY = {"discoverability": "Being found and cited by AI assistants", "engagement": "Keeping visitors who arrive"}
+TEXT_ENTITIES = str.maketrans({char: "&#%d;" % ord(char) for char in "&<>\\`*_[]#~|@"})
 
 # Plain definitions of the technical terms findings use, so a reader who is not a
 # web developer can act on the report. Only terms that appear in a report are
@@ -54,7 +54,10 @@ TERMS = (
 
 
 def _line(text):
-    return " ".join(str(text).split())
+    escaped = " ".join(str(text).split()).translate(TEXT_ENTITIES)
+    # Prevent bare URL autolinks in Markdown dialects that support them.
+    escaped = escaped.replace("://", "&#58;//")
+    return re.sub(r"\b(www)\.", r"\1&#46;", escaped, flags=re.IGNORECASE)
 
 
 def _count(n, singular, plural):
@@ -68,7 +71,7 @@ def _finding(number, finding):
                finding["severity"].capitalize(), action["priority"], PRIORITY_MEANING[action["priority"]],
                CATEGORY[finding["category"]], finding["confidence"], action["effort"]), ""]
     for condition in finding.get("conditional_on", []):
-        out += ["> **Fix %s first.** %s" % (condition["rule_id"], _line(condition["reason"])), ""]
+        out += ["> **Fix %s first.** %s" % (_line(condition["rule_id"]), _line(condition["reason"])), ""]
     out += ["- **What we saw:** %s" % _line(finding["evidence"]),
             "- **Why it matters:** %s" % _line(action["why"]),
             "- **What improves:** %s" % _line(action["mechanism"]),
@@ -77,11 +80,11 @@ def _finding(number, finding):
             "- **How:** %s" % _line(action["how"]),
             "- **How you will know it worked:** %s" % _line(action["success_criteria"])]
     urls = sorted({ref["url"] for ref in finding["evidence_refs"]})
-    shown = ", ".join(urls[:5]) + (" and %d more" % (len(urls) - 5) if len(urls) > 5 else "")
+    shown = ", ".join(_line(url) for url in urls[:5]) + (" and %d more" % (len(urls) - 5) if len(urls) > 5 else "")
     scope = finding["scope"]
     counted = (" (%s of %s examined)" % (scope["pages_affected"], scope["pages_examined"])
                if scope["pages_examined"] else "")
-    out += ["- **Pages behind this:** %s%s · rule %s" % (shown, counted, finding["rule_id"]), ""]
+    out += ["- **Pages behind this:** %s%s · rule %s" % (shown, counted, _line(finding["rule_id"])), ""]
     return out
 
 
@@ -91,9 +94,9 @@ def render(report):
     problems = [f for f in report["findings"] if f["status"] != "proactive"]
     proactive = [f for f in report["findings"] if f["status"] == "proactive"]
     capabilities = run["capabilities"]
-    out = ["# AI-readiness audit: %s" % report["site"], "",
+    out = ["# AI-readiness audit: %s" % _line(report["site"]), "",
            "Audited %s. %d of %d discovered pages sampled; %s; %s; %s seconds." % (
-               report["audited_at"], run["crawl"]["fetched"], run["crawl"]["discovered"],
+               _line(report["audited_at"]), run["crawl"]["fetched"], run["crawl"]["discovered"],
                "a browser rendered pages" if capabilities["js_render"] else "no browser was available",
                "off-site sources were consulted" if run["corroboration"]["attempted"] else "no off-site sources were consulted",
                run["elapsed_s"]), "",
@@ -115,7 +118,7 @@ def render(report):
                _count(len(report["not_assessed"]), "could not be assessed", "could not be assessed")), ""]
     if run["degradations"]:
         out += ["This run had limits that narrow what it could see: %s." % "; ".join(
-            "%s: %s" % (d["what"], _line(d["reason"])) for d in run["degradations"]), ""]
+            "%s: %s" % (_line(d["what"]), _line(d["reason"])) for d in run["degradations"]), ""]
     out += ["## Problems, in the order to fix them", ""]
     if problems:
         for number, finding in enumerate(problems, start=1):
@@ -130,9 +133,9 @@ def render(report):
     else:
         out += ["None for this site.", ""]
     out += ["## Checks that passed", ""]
-    out += ["- **%s:** %s" % (c["rule_id"], _line(c["summary"])) for c in report["checks_passed"]] or ["None."]
+    out += ["- **%s:** %s" % (_line(c["rule_id"]), _line(c["summary"])) for c in report["checks_passed"]] or ["None."]
     out += ["", "## What could not be checked, and how to make it checkable", ""]
-    out += ["- **%s:** %s. *To enable:* %s" % (n["rule_id"], _line(n["reason"]), _line(n["enable_hint"]))
+    out += ["- **%s:** %s. *To enable:* %s" % (_line(n["rule_id"]), _line(n["reason"]), _line(n["enable_hint"]))
             for n in report["not_assessed"]] or ["Everything was checked."]
     body = "\n".join(out)
     used = [(term, meaning) for term, pattern, meaning in TERMS if re.search(pattern, body, re.I)]
@@ -142,11 +145,11 @@ def render(report):
     out += ["", "## How this audit was run", "",
             "- Collection policy: the HTTP collector uses GET and checks robots.txt before requesting content. "
             "Browser rendering is restricted to trusted local fixtures.",
-            "- Sampling: %s; %s." % (run["sampling"]["strategy"], ", ".join(
-                "%s %d of %d" % (s["page_type"], s["sampled"], s["discovered"]) for s in run["sampling"]["strata"])
+            "- Sampling: %s; %s." % (_line(run["sampling"]["strategy"]), ", ".join(
+                "%s %d of %d" % (_line(s["page_type"]), s["sampled"], s["discovered"]) for s in run["sampling"]["strata"])
                 or "no pages"),
             "- Off-site coverage: %s, over %d enumerable sources. This is not a search of the whole web." % (
-                run["corroboration"]["method"], run["corroboration"]["frontier_size"]),
+                _line(run["corroboration"]["method"]), run["corroboration"]["frontier_size"]),
             "- Severity is computed from what was observed (whether a stage is blocked, how widely, and how "
             "central the content is), capped by confidence; it is never assigned by hand.", ""]
     return "\n".join(out)

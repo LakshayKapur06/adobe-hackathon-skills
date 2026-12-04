@@ -46,6 +46,7 @@ directions, which is what makes fabricated evidence impossible.
 - `pages[].page_type_confidence`
 - `pages[].jsonld[].fields_present`
 - `pages[].jsonld[].type`
+- `pages[].jsonld[].types`
 - `crawl.sampling`
 - `crawl.sampling.strata`
 - `schema_version`
@@ -105,7 +106,7 @@ a page's word count and its heading count, on long-form page types only.
 - **Signal:** 2xx pages of type `article` or `doc` with at least 1,500 words of
   text and fewer than 3 headings of any level.
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].text.word_count`, `pages[].raw.headings`, `pages[].jsonld[].type`.
+  `pages[].text.word_count`, `pages[].raw.headings`, `pages[].jsonld[].type`, `pages[].jsonld[].types`.
 - **Threshold:** at least 2 such pages, making up at least 50% of the sampled
   2xx pages of that type with at least 1,500 words. Justification: 1,500 words
   is several screens of reading, long enough that no single passage stands for

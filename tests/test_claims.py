@@ -35,6 +35,19 @@ class TestJsonLd(unittest.TestCase):
         claims.from_jsonld(jsonld("Product", {"name": "Ratz Tee"}), "https://x.example/p", out)
         self.assertEqual(out[0]["kind"], "product_name")
 
+    def test_multitype_names_require_an_unambiguous_subject(self):
+        entries = jsonld("Article", {"name": "A company", "foundingDate": "1998"})
+        entries[0]["types"] = ["Article", "Organization"]
+        out = []
+        claims.from_jsonld(entries, "https://x.example/", out)
+        self.assertEqual([(c["kind"], c["value_raw"]) for c in out],
+                         [("founded_year", "1998"), ("legal_name", "A company")])
+
+        entries[0]["types"].append("Product")
+        out = []
+        claims.from_jsonld(entries, "https://x.example/", out)
+        self.assertEqual(out, [])
+
     def test_a_nested_brand_is_the_company_not_the_product(self):
         # The trap this was written for: leaf-matching "name" turns every item
         # in a catalogue into a product called after the company.

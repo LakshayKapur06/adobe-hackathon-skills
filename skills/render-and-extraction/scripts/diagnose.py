@@ -13,13 +13,15 @@ Standard library only. No imports from any other skill.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
+import stat
 import urllib.parse
 
 SKILL = "render-and-extraction"
-SUPPORTED_SCHEMA_MAJOR = "1"
+SUPPORTED_SCHEMA_MAJORS = ("1", "2")
 
 PRIMARY_TYPES = ("home", "product", "article", "doc", "about")
 JS_DELTA = 0.8
@@ -34,6 +36,7 @@ PRICE_TOKEN = re.compile(r"(?:₹|\$|€|£|¥|\bRs\.?|\bINR\b|\bUSD\b|\bEUR\b|\
 # response already carries a price, so it can silence the rule, never fire it.
 PRICE_AFTER = re.compile(r"\d[\d.,]*\s?(?:€|£|₹|\$|\bEUR\b|\bUSD\b|\bGBP\b|\bINR\b|\bCHF\b|\bkr\b|zł)")
 PRICE_FIELDS = ("offers.price", "offers.lowPrice")
+SIDECAR_PATH = re.compile(r"evidence/pages/[0-9a-f]{8,64}\.txt")
 
 
 def is_2xx(status):
@@ -280,29 +283,108 @@ def rnd_002(evidence, workdir, out):
         symptom=("invisible",)))
 
 
-def read_sidecar(workdir, path):
-    if not path:
-        return ""
-    full = os.path.join(workdir, path)
-    if not os.path.isfile(full):
-        return None
-    with open(full, encoding="utf-8") as handle:
-        return handle.read()
+def read_sidecar(workdir, layer):
+    """Read one UTF-8 observation only if its file agrees with the evidence."""
+    path = layer["text_path"]
+    if path is None:
+        return None, "no text file is recorded"
+    if not SIDECAR_PATH.fullmatch(path):
+        return None, "text file path is outside the bundle"
+    full = os.path.join(os.path.realpath(workdir), *path.split("/"))
+    if os.path.normcase(os.path.realpath(full)) != os.path.normcase(full):
+        return None, "text file path is redirected"
+    length = layer["text_len"]
+    if length is None:
+        return None, "no text length is recorded"
+    try:
+        info = os.stat(full)
+        if not stat.S_ISREG(info.st_mode):
+            return None, "text file is not a regular file"
+        # One UTF-8 character occupies at most four bytes. Bound the read even
+        # when an imported bundle points to a file that is larger than claimed.
+        if info.st_size > length * 4:
+            return None, "text length differs from the saved observation"
+        with open(full, "rb") as handle:
+            data = handle.read(info.st_size + 1)
+        if "sha256:" + hashlib.sha256(data).hexdigest() != layer["text_hash"]:
+            return None, "text hash differs from the saved observation"
+        text = data.decode("utf-8")
+        if len(text) != length:
+            return None, "text length differs from the saved observation"
+        return text, None
+    except FileNotFoundError:
+        return None, "text file is missing"
+    except UnicodeDecodeError:
+        return None, "text file is not valid UTF-8"
+    except OSError:
+        return None, "text file could not be read"
 
 
-def rnd_003(evidence, workdir, out):
+def structured_price(page):
+    return any(f in PRICE_FIELDS for block in page["jsonld"] for f in block["fields_present"])
+
+
+def server_price(text):
+    return PRICE_TOKEN.search(text) or PRICE_AFTER.search(text)
+
+
+def sidecar_observations(evidence, workdir):
+    observations = []
+    for page in evidence["pages"]:
+        raw, raw_issue = read_sidecar(workdir, page["raw"])
+        rendered, rendered_issue = None, None
+        if page["rendered"]["available"] or page["rendered"]["text_path"] is not None:
+            rendered, rendered_issue = read_sidecar(workdir, page["rendered"])
+        issues = {layer: reason for layer, reason in (("raw", raw_issue), ("rendered", rendered_issue)) if reason}
+        result = {"sidecar_issues": issues}
+        if (not issues and comparable(page) and page["page_type"] == "product"
+                and (page["page_type_confidence"] or 0) >= 0.6):
+            price_match = PRICE_TOKEN.search(rendered)
+            result["server_text_price"] = bool(server_price(raw))
+            result["rendered_price_token"] = price_match.group(0) if price_match else None
+        observations.append(result)
+    return observations
+
+
+def comparison_evidence(evidence, sidecars):
+    observations = []
+    for page, saved in zip(evidence["pages"], sidecars):
+        result = {"url": page["url"]}
+        if saved["sidecar_issues"]:
+            result["sidecar_issues"] = saved["sidecar_issues"]
+        if is_2xx(page["status"]) and is_html(page):
+            result.update(raw_text_available=server_text(page) >= EMPTY_TEXT,
+                          js_dependent=js_dependent(page) if comparable(page) else None,
+                          has_rendered_content=(page["rendered"]["text_len"] or 0) >= EMPTY_TEXT)
+        if "server_text_price" in saved:
+            priced_markup = any(
+                re.fullmatch(r"\d+(?:\.\d+)?", node["values"].get(field, "")) and
+                re.fullmatch(r"[A-Z]{3}", node["values"].get("offers.priceCurrency", ""))
+                for node in page["jsonld"] for field in PRICE_FIELDS
+            )
+            result["server_price"] = bool(saved["server_text_price"] or priced_markup)
+            result["unverified_price_markup"] = structured_price(page) and not result["server_price"]
+            result["rendered_price"] = bool(saved["rendered_price_token"])
+        if len(result) == 1:
+            continue
+        observations.append(result)
+    return observations
+
+
+def rnd_003(evidence, sidecars, out):
     if not evidence["run_context"]["capabilities"]["js_render"]:
         out["not_assessed"].append(dict(NO_BROWSER, rule_id="RND-003"))
         return
-    eligible = [p for p in evidence["pages"]
+    eligible = [(p, saved) for p, saved in zip(evidence["pages"], sidecars)
                 if comparable(p) and p["page_type"] == "product" and (p["page_type_confidence"] or 0) >= 0.6
                 and not js_dependent(p)]
-    texts = {}
-    for p in eligible:
-        raw, rendered = read_sidecar(workdir, p["raw"]["text_path"]), read_sidecar(workdir, p["rendered"]["text_path"])
-        if raw is not None and rendered is not None:
-            texts[p["url"]] = (raw, rendered)
-    eligible = [p for p in eligible if p["url"] in texts]
+    incomplete = sum(bool(saved["sidecar_issues"]) for _, saved in eligible)
+    if incomplete:
+        out["not_assessed"].append({"rule_id": "RND-003", "reason":
+                                    "raw or rendered text could not be verified for %s"
+                                    % plural(incomplete, "eligible product page"),
+                                    "enable_hint": "restore the matching text files or collect fresh evidence"})
+        return
     if len(eligible) < PRICE_MIN_PAGES:
         out["not_assessed"].append({"rule_id": "RND-003", "reason":
                                     "only %s met the bar (rendered, product with classifier confidence >= 0.6, not "
@@ -311,15 +393,11 @@ def rnd_003(evidence, workdir, out):
                                     "enable_hint": "applies to sites with at least 5 sampled, rendered product pages"})
         return
 
-    def structured_price(page):
-        return any(f in PRICE_FIELDS for block in page["jsonld"] for f in block["fields_present"])
-
     hit = []
-    for p in eligible:
-        raw, rendered = texts[p["url"]]
-        in_server = PRICE_TOKEN.search(raw) or PRICE_AFTER.search(raw)
-        if not in_server and PRICE_TOKEN.search(rendered) and not structured_price(p):
-            hit.append(p)
+    for page, saved in eligible:
+        price = saved["rendered_price_token"]
+        if not saved["server_text_price"] and price and not structured_price(page):
+            hit.append((page, price))
     if len(hit) < PRICE_SHARE * len(eligible):
         out["passed"].append({"rule_id": "RND-003", "summary":
                               "Prices are present in the server response on product pages: %d of %s show a price only "
@@ -330,8 +408,7 @@ def rnd_003(evidence, workdir, out):
         "Rendered %s; a price appears in the rendered text of %d and in neither the server text nor server JSON-LD "
         "of those %d. Examples: %s."
         % (plural(len(eligible), "eligible product page"), len(hit), len(hit),
-           "; ".join("%s (rendered shows %s)" % (p["url"], PRICE_TOKEN.search(texts[p["url"]][1]).group(0))
-                     for p in hit[:5])),
+           "; ".join("%s (rendered shows %s)" % (page["url"], price) for page, price in hit[:5])),
         action("Server-render the product price, or emit Offer JSON-LD with offers.price in the server response.",
                "Include the price in the server response of the product template, as visible text or Offer JSON-LD.",
                "The product page template and its price component, on the URLs cited.",
@@ -344,8 +421,8 @@ def rnd_003(evidence, workdir, out):
         confidence="high" if len(eligible) >= PRICE_HIGH_PAGES else "medium",
         impact={"blocking": True, "breadth": "section", "content_importance": "primary"},
         scope={"pages_affected": len(hit), "pages_examined": len(eligible), "page_types": ["product"]},
-        refs=[ref(p, "no price token in server text or JSON-LD; rendered text contains %s"
-                  % PRICE_TOKEN.search(texts[p["url"]][1]).group(0)) for p in hit],
+        refs=[ref(page, "no price token in server text or JSON-LD; rendered text contains %s" % price)
+              for page, price in hit],
         controls=["same currency-token pattern applied to both texts",
                   "pages with any price in the server text excluded",
                   "pages exposing offers.price or offers.lowPrice in server JSON-LD excluded",
@@ -355,17 +432,16 @@ def rnd_003(evidence, workdir, out):
         symptom=("invisible", "misrepresented")))
 
 
-RULES = (rnd_001, rnd_002, rnd_003)
-
-
-def diagnose(evidence, workdir):
+def diagnose(evidence, workdir, sidecars=None):
     version = str(evidence.get("schema_version", ""))
-    if version.split(".")[0] != SUPPORTED_SCHEMA_MAJOR:
-        raise ValueError("unsupported evidence schema_version %r; this skill reads %s.x"
-                         % (version, SUPPORTED_SCHEMA_MAJOR))
+    if version.split(".")[0] not in SUPPORTED_SCHEMA_MAJORS:
+        raise ValueError("unsupported evidence schema_version %r; this skill reads 1.x and 2.x" % version)
     out = {"findings": [], "not_assessed": [], "passed": []}
-    for rule in RULES:
-        rule(evidence, workdir, out)
+    if sidecars is None:
+        sidecars = sidecar_observations(evidence, workdir)
+    rnd_001(evidence, workdir, out)
+    rnd_002(evidence, workdir, out)
+    rnd_003(evidence, sidecars, out)
     for index, item in enumerate(out["findings"], start=1):
         item["id"] = "F-%03d" % index
     return {"findings": out["findings"], "not_assessed": out["not_assessed"], "checks_passed": out["passed"]}
@@ -375,15 +451,22 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the render-and-extraction rules over an evidence bundle.")
     parser.add_argument("--evidence", required=True, help="path to evidence/evidence.json")
     parser.add_argument("--out", required=True, help="path to write findings/render-and-extraction.json")
+    parser.add_argument("--comparison-evidence", help="also save observations for rendering verification")
     args = parser.parse_args(argv)
     evidence_path = os.path.abspath(args.evidence)
     workdir = os.path.dirname(os.path.dirname(evidence_path))
     with open(evidence_path, encoding="utf-8") as handle:
-        result = diagnose(json.load(handle), workdir)
+        evidence = json.load(handle)
+    sidecars = sidecar_observations(evidence, workdir)
+    result = diagnose(evidence, workdir, sidecars)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(result, handle, indent=2, sort_keys=True, ensure_ascii=False)
         handle.write("\n")
+    if args.comparison_evidence:
+        with open(args.comparison_evidence, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(comparison_evidence(evidence, sidecars), handle, indent=2, sort_keys=True)
+            handle.write("\n")
     return 0
 
 

@@ -500,11 +500,14 @@ def _check_jsonld_limits(data):
             value.encode("utf-8")
 
 
-def _schema_type(raw_type):
-    # Keep the v1 scalar contract. A recognized type wins over generic or
-    # unknown values, and input order never changes the selected type.
+def _schema_types(raw_type):
     items = raw_type if isinstance(raw_type, list) else [raw_type]
-    types = {re.sub(r"^https?://schema\.org/", "", item) for item in items if isinstance(item, str) and item}
+    normalized = {re.sub(r"^https?://schema\.org/", "", item.strip()) for item in items if isinstance(item, str)}
+    return sorted(normalized - {""})
+
+
+def _primary_schema_type(types):
+    # Keep the representative field stable for simple display and old consumers.
     known = set(discover._SCHEMA_TYPES) | claims.ORG_TYPES | claims.PRODUCT_TYPES | {"Person", "Offer", "AggregateOffer"}
     return min(types, key=lambda item: (item not in known, item), default="")
 
@@ -611,15 +614,16 @@ def jsonld_entries(scripts, visible_text):
             data = json.loads(cleaned)
             _check_jsonld_limits(data)
         except (ValueError, RecursionError) as exc:
-            entries.append({"type": "", "valid": False, "errors": ["JSON parse error: %s" % exc],
+            entries.append({"type": "", "types": [], "valid": False, "errors": ["JSON parse error: %s" % exc],
                             "fields_present": [], "values": {}, "contradicts_visible_text": False})
             continue
         for node in _nodes(data):
-            node_type = _schema_type(node.get("@type"))
+            types = _schema_types(node.get("@type"))
             fields, values = set(), {}
             _flatten(node, "", fields, values)
-            errors = [] if node_type else ["missing @type"]
-            entries.append({"type": node_type, "valid": not errors, "errors": errors,
+            errors = [] if types else ["missing @type"]
+            entries.append({"type": _primary_schema_type(types), "types": types,
+                            "valid": not errors, "errors": errors,
                             "fields_present": sorted(fields), "values": values,
                             "contradicts_visible_text": _price_contradicts(values, visible_text)})
 

@@ -1,10 +1,11 @@
 # CONTRACTS.md — frozen data contracts
 
-**This file is frozen.** Everything else compiles against it. Changing it
-mid-build invalidates written rules and tests. If a change looks necessary,
-stop and ask.
-
-Three contracts: the evidence bundle, the finding, and the severity function.
+The evidence bundle, finding, and severity function define the interface
+between skills. The evidence format version comes from `schema_version` in
+`evidence.json`. Git tags named `contracts-v*` mark historical development
+checkpoints. New crawls write `2.0.0`. The runner also accepts saved `1.0.0`
+bundles. A v1 bundle only contains the representative JSON-LD type originally
+recorded, so recovering any omitted types requires a fresh crawl.
 
 ---
 
@@ -19,7 +20,7 @@ A diagnostic still fetches nothing.
 
 ```jsonc
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "site": {
     "input": "https://example.com",
     "resolved_origin": "https://www.example.com",
@@ -165,7 +166,7 @@ the bundle, as `discovery` is.
   "rendered": { "available": true, "text_len": 4210, "text_hash": "sha256:...",
                 "text_path": "evidence/pages/4d7a...8e.txt",
                 "headings": [], "delta_ratio": 0.56 },
-  "jsonld": [ { "type": "Product", "valid": true, "errors": [],
+  "jsonld": [ { "type": "Product", "types": ["Product", "Thing"], "valid": true, "errors": [],
                 "fields_present": ["name","offers.price","offers.priceCurrency"],
                 "values": { "name": "Velocity X9", "offers.price": "12999.00",
                             "offers.priceCurrency": "INR" },
@@ -213,6 +214,15 @@ rule uses strata as a denominator.
 **`raw.anchors`.** The in-page fragment targets a deep link can address, paired
 with the heading each one labels. An assistant citing a specific passage can
 only link to it if the passage has an addressable id.
+
+**`jsonld[].types`.** Evidence version 2.0.0 records the top-level `@type`
+strings of each extracted node as a sorted, deduplicated list. Compact and
+absolute schema.org type names share the same form (for example, `Article`).
+Other type strings are retained. An untyped entry or parse error has an empty
+list. The scalar `type` still gives one representative for display.
+Type-based rules use the list when present and fall back to the scalar when
+replaying a 1.0.0 bundle. Older bundles can only replay types recorded at the
+time of collection.
 
 **`jsonld[].values`.** A flat map of dotted path to string value, so a rule can
 compare what the markup asserts against what the visible text says without

@@ -26,7 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 
 import assemble_report  # noqa: E402
+from comparison_checks import PAGE_RULES  # noqa: E402
 import render_report  # noqa: E402
+import run_record  # noqa: E402
 from jsonschema_lite import Validator  # noqa: E402
 
 SCHEMAS = os.path.join(ROOT, "schemas")
@@ -112,9 +114,75 @@ def _atomic_write(path, contents):
             os.unlink(temporary)
 
 
+def _save_json(path, data):
+    _atomic_write(path, json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def _record_stage(record, name, started):
+    record["stages_seconds"][name] = round(time.monotonic() - started, 3)
+
+
+def _recover_collection(workdir, evidence_path, registry):
+    """Restore one atomically saved checkpoint, or keep the complete snapshot."""
+    checkpoint = os.path.join(workdir, "evidence", "checkpoint.json")
+    collection_path = os.path.join(workdir, run_record.COLLECTION)
+    if os.path.isfile(evidence_path) and os.path.isfile(collection_path):
+        evidence = run_record.read_json(evidence_path)
+    elif os.path.isfile(checkpoint):
+        snapshot = run_record.read_json(checkpoint)
+        evidence = snapshot["evidence"]
+        if _validate(evidence, "evidence.schema.json", registry):
+            return False
+        collection = snapshot["collection"]
+        if collection["sampling_end"] is None:
+            collection["sampling_end"] = "collector_timeout"
+        _save_json(collection_path, collection)
+    else:
+        return False
+    if _validate(evidence, "evidence.schema.json", registry):
+        return False
+    evidence["run_context"]["degradations"].append({
+        "what": "crawl", "reason": "collector exceeded its time budget",
+        "impact": "the report uses only the observations that were saved",
+    })
+    _save_json(evidence_path, evidence)
+    if os.path.isfile(checkpoint):
+        os.unlink(checkpoint)
+    return True
+
+
+def _recheck_plan(directory, record, registry):
+    baseline = run_record.read_json(os.path.join(directory, "run.json"))
+    if (baseline["version"] != run_record.VERSION or baseline["mode"] != "live"
+            or baseline["status"] != "complete"):
+        raise ValueError("the baseline must be a complete live audit")
+    if baseline["settings"] != record["settings"]:
+        raise ValueError("the baseline must use the same URL and crawl settings")
+    if baseline["revisions"]["collector"] != record["revisions"]["collector"]:
+        raise ValueError("the baseline must use the same collector revision")
+    evidence = run_record.read_artifact(directory, baseline, run_record.EVIDENCE)
+    report = run_record.read_artifact(directory, baseline, run_record.REPORT)
+    for schema, data in (("evidence.schema.json", evidence), ("report.schema.json", report)):
+        errors = _validate(data, schema, registry)
+        if errors:
+            raise ValueError("%s: %s" % (schema, errors[0]))
+    site = evidence["site"]
+    if site["input"] != record["settings"]["url"] or not site["resolved_origin"]:
+        raise ValueError("the baseline must establish the audited site's origin")
+    observed = {page["url"] for page in evidence["pages"][1:]}  # the home URL is always visited first
+    # Findings are already sorted by report priority. Only previously observed
+    # page sources of directly comparable rules can seed the follow-up crawl.
+    targets = dict.fromkeys(ref["url"] for finding in report["findings"] if finding["rule_id"] in PAGE_RULES
+                            for ref in finding["evidence_refs"] if ref["url"] in observed)
+    return {"origin": site["resolved_origin"], "urls": list(targets),
+            "baseline_report_sha256": baseline["artifacts"][run_record.REPORT]}
+
+
 def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_pages=30, evidence_file=None,
-        allow_local=False):
+        allow_local=False, recheck_from=None):
     """Claim the output directory before doing any work, including during replay."""
+    if recheck_from and (evidence_file or collect_only):
+        return _fail("a follow-up crawl requires a live audit with a report")
     os.makedirs(workdir, exist_ok=True)
     marker = os.path.join(workdir, ".audit-in-progress")
     try:
@@ -129,13 +197,40 @@ def run(url, workdir, collect_only=False, no_render=False, no_egress=False, max_
             allowed.add("evidence")
         if set(os.listdir(workdir)) - allowed:
             return _fail("output directory is already in use; choose a fresh directory")
-        return _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local)
+        started = time.monotonic()
+        record = {
+            "version": run_record.VERSION, "mode": "replay" if evidence_file else "live",
+            "status": "failed", "revisions": run_record.revisions(ROOT),
+            "settings": None if evidence_file else {
+                "url": url, "max_pages": max_pages, "no_render": no_render,
+                "no_egress": no_egress, "allow_local": allow_local,
+            },
+            "stages_seconds": {},
+        }
+        status = _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local,
+                      record, started, recheck_from)
+        if status == 0 and record["status"] != "partial":
+            record["status"] = "complete"
+        _record_stage(record, "total", started)
+        source = evidence_file or os.path.join(workdir, run_record.EVIDENCE)
+        record["artifacts"], record["coverage"] = run_record.describe(workdir, source if status == 0 else None)
+        collection_path = os.path.join(workdir, run_record.COLLECTION)
+        if not evidence_file and os.path.isfile(collection_path):
+            collection = run_record.read_json(collection_path)
+            record["collection_stages_seconds"] = collection["stages_seconds"]
+            record["coverage"]["sampling_end"] = collection["sampling_end"]
+            counts = record["coverage"].setdefault("attempt_outcomes", {})
+            for page in collection["page_attempts"]:
+                outcome = page["outcome"]
+                counts[outcome] = counts.get(outcome, 0) + 1
+        _save_json(os.path.join(workdir, "run.json"), record)
+        return status
     finally:
         os.unlink(marker)
 
 
-def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local):
-    started = time.monotonic()
+def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_file, allow_local, record, started,
+         recheck_from):
     registry = _registry()
     os.makedirs(workdir, exist_ok=True)
 
@@ -144,7 +239,7 @@ def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_f
         # sandbox cannot reach the network, whose agent fetched the pages with its
         # own tools and wrote the bundle. Everything after observation is the same,
         # and the bundle is validated before any diagnostic reads it.
-        return _diagnose_and_report(evidence_file, workdir, started, registry)
+        return _diagnose_and_report(evidence_file, workdir, started, registry, record=record)
 
     command = [sys.executable, COLLECTOR, "--url", url, "--workdir", workdir, "--max-pages", str(max_pages)]
     if no_render:
@@ -153,14 +248,32 @@ def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_f
         command.append("--no-egress")
     if allow_local:
         command.append("--allow-local")
+    collector_input = {}
+    if recheck_from:
+        try:
+            record["recheck"] = _recheck_plan(recheck_from, record, registry)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            return _fail("cannot use the baseline for a follow-up crawl", [str(exc)])
+        command.append("--recheck-plan")
+        collector_input["input"] = json.dumps(record["recheck"]).encode("utf-8")
+    evidence_path = os.path.join(workdir, run_record.EVIDENCE)
+    stage_started = time.monotonic()
     try:
-        collected = subprocess.run(command, timeout=GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S)
+        collected = subprocess.run(command, timeout=GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S, **collector_input)
     except subprocess.TimeoutExpired:
-        return _fail("the collector exceeded the %ss global deadline" % (GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S))
+        collected = None
+    finally:
+        _record_stage(record, "collection", stage_started)
+    if collected is None:
+        if not _recover_collection(workdir, evidence_path, registry):
+            return _fail("the collector exceeded its time budget before saving a valid checkpoint")
+        record["status"] = "partial"
+        if collect_only:
+            return 0
+        return _diagnose_and_report(evidence_path, workdir, started, registry, record=record)
     if collected.returncode != 0:
         return _fail("the collector failed with exit status %d" % collected.returncode)
 
-    evidence_path = os.path.join(workdir, "evidence", "evidence.json")
     with open(evidence_path, encoding="utf-8") as handle:
         evidence = json.load(handle)
     problems = _validate(evidence, "evidence.schema.json", registry)
@@ -177,12 +290,18 @@ def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_f
     extra = []
     if remaining > 5:
         try:
+            stage_started = time.monotonic()
             subprocess.run([sys.executable, PROMOTER, "--evidence", evidence_path,
                             "--out", claims_path], timeout=remaining, check=True)
+            _record_stage(record, "claim_promotion", stage_started)
             remaining = GLOBAL_DEADLINE_S - DIAGNOSIS_RESERVE_S - (time.monotonic() - started)
             if remaining > 0:
-                subprocess.run([sys.executable, COLLECTOR, "--corroborate", "--workdir", workdir]
-                               + (["--no-egress"] if no_egress else []), timeout=remaining, check=True)
+                stage_started = time.monotonic()
+                try:
+                    subprocess.run([sys.executable, COLLECTOR, "--corroborate", "--workdir", workdir]
+                                   + (["--no-egress"] if no_egress else []), timeout=remaining, check=True)
+                finally:
+                    _record_stage(record, "corroboration", stage_started)
             else:
                 raise subprocess.TimeoutExpired(COLLECTOR, 0)
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
@@ -202,10 +321,10 @@ def _run(url, workdir, collect_only, no_render, no_egress, max_pages, evidence_f
                       "impact": "first-pass evidence remains available for diagnosis"})
     if collect_only:
         return 0
-    return _diagnose_and_report(evidence_path, workdir, started, registry, extra)
+    return _diagnose_and_report(evidence_path, workdir, started, registry, extra, record)
 
 
-def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degradations=()):
+def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degradations=(), record=None):
     """Diagnose a validated bundle, arbitrate, and write the report."""
     if not os.path.isfile(evidence_path):
         return _fail("no evidence bundle at %s" % evidence_path)
@@ -219,20 +338,36 @@ def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degrad
     findings_dir = os.path.join(workdir, "findings")
     os.makedirs(findings_dir, exist_ok=True)
     failed = []
+    extra = list(stage_degradations)
+    diagnosis_started = time.monotonic()
     for skill in assemble_report.DIAGNOSTIC_SKILLS:
         script = os.path.join(ROOT, "skills", skill, "scripts", "diagnose.py")
         out_path = os.path.join(findings_dir, skill + ".json")
         expected = rule_ids(skill)
         remaining = GLOBAL_DEADLINE_S - (time.monotonic() - started)
+        stage_started = time.monotonic()
+        comparison_file = run_record.VERIFICATION.get(skill)
+        comparison_path = os.path.join(workdir, comparison_file) if comparison_file else None
         try:
             if not os.path.isfile(script):
                 raise FileNotFoundError(script)
             if remaining <= 0:
                 raise subprocess.TimeoutExpired(script, 0)
-            subprocess.run([sys.executable, script, "--evidence", evidence_path, "--out", out_path],
-                           timeout=remaining, check=True)
+            command = [sys.executable, script, "--evidence", evidence_path, "--out", out_path]
+            if comparison_path:
+                command += ["--comparison-evidence", comparison_path]
+            subprocess.run(command, timeout=remaining, check=True)
             with open(out_path, encoding="utf-8") as handle:
                 _diagnostic_output(json.load(handle), skill, expected, registry)
+            if skill == "render-and-extraction" and os.path.isfile(comparison_path):
+                observations = run_record.read_json(comparison_path)
+                affected = [item["url"] for item in observations if item.get("sidecar_issues")]
+                if affected:
+                    extra.append({"what": "text evidence",
+                                  "reason": "saved text could not be verified on %d sampled page(s), including %s"
+                                            % (len(affected), ", ".join(affected[:3])),
+                                  "impact": "checks that need the affected text cannot use it; details are in "
+                                            + comparison_file})
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError, ValueError) as exc:
             # One diagnostic failing must not cost the other five their report
             # (CONTRACTS section 4: never fail the whole run). Its rules are
@@ -240,8 +375,17 @@ def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degrad
             failed.append((skill, exc))
             if os.path.exists(out_path):
                 os.remove(out_path)
+            if comparison_path and os.path.exists(comparison_path):
+                os.remove(comparison_path)
+        finally:
+            if record is not None:
+                _record_stage(record, "diagnose:" + skill, stage_started)
 
-    extra, failed_not_assessed = list(stage_degradations), []
+    if record is not None:
+        _record_stage(record, "diagnosis", diagnosis_started)
+    stage_started = time.monotonic()
+
+    failed_not_assessed = []
     for skill, exc in failed:
         reason = ("budget_exhausted" if isinstance(exc, subprocess.TimeoutExpired)
                   else "the %s diagnostic did not complete (%s)" % (skill, type(exc).__name__))
@@ -258,8 +402,9 @@ def _diagnose_and_report(evidence_path, workdir, started, registry, stage_degrad
         return _fail("the assembled report is not schema-valid; nothing was written", problems)
     # Publish the canonical report last so it signals that both views are ready.
     _atomic_write(os.path.join(workdir, "report.md"), render_report.render(report))
-    _atomic_write(os.path.join(workdir, "report.json"),
-                  json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    _save_json(os.path.join(workdir, "report.json"), report)
+    if record is not None:
+        _record_stage(record, "assemble_report", stage_started)
     return 0
 
 
@@ -276,6 +421,7 @@ def main(argv=None):
     parser.add_argument("--no-egress", action="store_true")
     parser.add_argument("--allow-local", action="store_true", help="allow the explicit loopback fixture origin")
     parser.add_argument("--max-pages", type=int, default=30)
+    parser.add_argument("--recheck-from", metavar="RUN", help="prioritize previously flagged pages from a saved audit")
     args = parser.parse_args(argv)
     if bool(args.url) == bool(args.evidence):
         parser.error("give either --url (observe the site now) or --evidence (diagnose a bundle), not both")
@@ -284,7 +430,7 @@ def main(argv=None):
         args.workdir = os.path.dirname(os.path.dirname(os.path.abspath(args.evidence)))
     return run(args.url, args.workdir, collect_only=args.collect_only, no_render=args.no_render,
                no_egress=args.no_egress, max_pages=args.max_pages, evidence_file=args.evidence,
-               allow_local=args.allow_local)
+               allow_local=args.allow_local, recheck_from=args.recheck_from)
 
 
 if __name__ == "__main__":

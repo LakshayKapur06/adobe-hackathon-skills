@@ -186,11 +186,15 @@ def _ok(page):
     return isinstance(page["status"], int) and 200 <= page["status"] <= 299
 
 
+def organization_types(page):
+    return {t for node in page["jsonld"] for t in node.get("types", [node["type"]]) if t in ORG_TYPES}
+
+
 def pro_003(evidence, out):
     """Organization markup exists and declares no identity links at all."""
     pages = [p for p in evidence["pages"] if _ok(p)]
     anchors = [p for p in pages if p["page_type"] in ("home", "about")
-               and any(n["type"] in ORG_TYPES for n in p["jsonld"])]
+               and organization_types(p)]
     if not anchors:
         out["not_assessed"].append({"rule_id": "PRO-003", "reason":
                                     "no 2xx home or about page carries organization markup to add identity links to",
@@ -209,7 +213,7 @@ def pro_003(evidence, out):
     page = anchors[0]
     ambiguous = any(c["kind"] == "legal_name" and c["entity_ambiguity"] == "high"
                     for c in evidence["canonical_claims"])
-    node_type = [n["type"] for n in page["jsonld"] if n["type"] in ORG_TYPES][0]
+    node_type = min(organization_types(page))
     out["findings"].append({
         "id": "F-001",
         "title": "Anchor the organization's identity to its profiles elsewhere",

@@ -15,11 +15,17 @@ in `scripts/collect.py` and the diagnosis reserve in the orchestrator's `run.py`
 | User-agent probe | 15s, two URLs | Fewer identities are probed; an absent entry means unprobed, never "served nothing". |
 | Off-site probe | 90s | Partial results, `external.truncated = true`, and the frontier size still reported. |
 | Diagnosis and synthesis | 25s | Six diagnostics over one local file, then assembly: no network. A diagnostic that fails or times out costs only its own rules, reported as `not_assessed`. |
-| **Pipeline** | **300s** for collection and diagnostic subprocesses | The run fails if the first collector process times out before it completes. The orchestrator keeps completed first-pass evidence if corroboration times out and marks diagnostics that exhaust their remaining time as `not_assessed`. Final report assembly runs after the diagnostics. |
+| **Pipeline** | **300s** for collection and diagnostic subprocesses | If the first collector process times out, the orchestrator can recover its latest valid checkpoint and label the report partial. A timeout before a valid checkpoint fails the run. The orchestrator keeps completed first-pass evidence if corroboration times out and marks diagnostics that exhaust their remaining time as `not_assessed`. Final report assembly runs after the diagnostics. |
 
 The stage budgets sum to 300s. The orchestrator gives each subprocess only the
 applicable remaining time. Process startup, cleanup and final report assembly
 can add time.
+
+The collector saves its first checkpoint after resolving the entry page or
+recording why it could not do so. It refreshes that checkpoint periodically
+during the crawl and once the raw sample is complete. The checkpoint records
+observations available at that point and is replaced by the final bundle on a
+successful collection run. Run metadata records partial recovery explicitly.
 
 ## Why the numbers are these numbers
 

@@ -23,7 +23,7 @@
     "errors"
   ],
   "properties": {
-    "schema_version": { "const": "1.0.0" },
+    "schema_version": { "enum": ["1.0.0", "2.0.0"] },
 
     "site": {
       "type": "object",
@@ -362,6 +362,17 @@
     }
   },
 
+  "if": { "required": ["schema_version"], "properties": { "schema_version": { "const": "2.0.0" } } },
+  "then": {
+    "properties": { "pages": { "items": {
+      "properties": { "jsonld": { "items": { "required": ["types"] } } }
+    } } }
+  },
+  "else": {
+    "properties": { "pages": { "items": {
+      "properties": { "jsonld": { "items": { "not": { "required": ["types"] } } } }
+    } } }
+  },
   "$defs": {
     "timestamp": {
       "type": "string",
@@ -509,7 +520,12 @@
             "additionalProperties": false,
             "required": ["type", "valid", "errors", "fields_present", "values", "contradicts_visible_text"],
             "properties": {
-              "type": { "type": "string" },
+              "type": { "type": "string", "description": "Representative type. In v1 this is the only observed type." },
+              "types": {
+                "type": "array",
+                "description": "In v2, all normalized top-level type names declared by this node, emitted in sorted order.",
+                "items": { "type": "string", "minLength": 1 }
+              },
               "valid": { "type": "boolean" },
               "errors": { "type": "array", "items": { "type": "string" } },
               "fields_present": { "type": "array", "items": { "type": "string" } },

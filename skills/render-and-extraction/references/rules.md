@@ -124,7 +124,8 @@ is missing from the server response whatever its type.
 **Sidecar text.** RND-003 reads the extracted text files that
 `raw.text_path` and `rendered.text_path` point at, which the contract makes
 part of the bundle. Paths are relative to the audit working directory, the
-parent of `evidence/`.
+parent of `evidence/`. The skill checks that each referenced file is readable
+UTF-8 and matches its recorded hash and character count before using its text.
 
 **How a finding cites its evidence.** Every rule here is page-level, so each
 `evidence_ref` cites the page's `pages[].url`, `pages[].provenance.layer`,
@@ -299,7 +300,8 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   `pages[].page_type`, `pages[].page_type_confidence`, `pages[].raw.text_path`,
   `pages[].rendered.available`, `pages[].rendered.text_path`,
   `pages[].rendered.delta_ratio`, `pages[].raw.text_len`,
-  `pages[].rendered.text_len`, `pages[].jsonld[].fields_present`.
+  `pages[].rendered.text_len`, `pages[].raw.text_hash`, `pages[].rendered.text_hash`,
+  `pages[].jsonld[].fields_present`.
 - **Threshold:** the pattern holds on at least 60% of eligible product pages.
   Justification: product prices are rendered by one template, so a template
   defect shows on nearly all of them, while a minority usually means a few
@@ -308,8 +310,10 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   `docs/RULE_FORMAT.md`, kept to its published numbers.
 - **Minimum evidence:** at least 5 eligible product pages: comparable, `page_type
   == "product"`, `page_type_confidence >= 0.6`, and not JavaScript-dependent
-  (those belong to RND-001). Fewer is `not_assessed`: a price rendering
-  decision cannot be judged from a handful of products.
+  (those belong to RND-001), with verified raw and rendered text files.
+  Fewer than five pages or an unverifiable text pair on an otherwise eligible
+  page yields `not_assessed`. Dropping the page could change the share of
+  products that show a price only after rendering.
 - **False-positive controls:** a price token is a currency symbol or code (₹,
   Rs, $, €, £, ¥, INR, USD, EUR, GBP, JPY) followed by a number, matched the same
   way in both texts; a page whose server text already holds any price token does

@@ -36,6 +36,7 @@ directions, which is what makes fabricated evidence impossible.
 - `pages[].status`
 - `pages[].jsonld`
 - `pages[].jsonld[].type`
+- `pages[].jsonld[].types`
 - `pages[].jsonld[].valid`
 - `pages[].jsonld[].errors`
 - `pages[].jsonld[].fields_present`
@@ -116,7 +117,7 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   entity from prose, and an ambiguous name is resolved by resemblance.
 - **Signal:** the 2xx home page's JSON-LD contains no organization node.
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].jsonld[].type`, `pages[].jsonld[].fields_present`,
+  `pages[].jsonld[].type`, `pages[].jsonld[].types`, `pages[].jsonld[].fields_present`,
   `pages[].jsonld[].values`, `pages[].microdata_or_rdfa`,
   `site.resolved_origin`, `site.registrable_domain`.
 - **Threshold:** the home page alone. Justification: Google names the home page
@@ -177,7 +178,7 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   is exactly a site platform's own (Shopify, Wix, Squarespace, WordPress,
   BigCommerce, WooCommerce, Webflow, GoDaddy, Weebly, HubSpot).
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].jsonld[].type`, `pages[].jsonld[].fields_present`,
+  `pages[].jsonld[].type`, `pages[].jsonld[].types`, `pages[].jsonld[].fields_present`,
   `pages[].jsonld[].values`, `site.registrable_domain`.
 - **Threshold:** one such node. Justification: a declared property with no
   usable value is a literal defect in the markup, not a statistical pattern, so
@@ -235,7 +236,7 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   false, `type` is empty and `fields_present` is empty, the structural shape the
   collector gives exactly and only to a parse failure.
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].jsonld[].type`, `pages[].jsonld[].valid`,
+  `pages[].jsonld[].type`, `pages[].jsonld[].types`, `pages[].jsonld[].valid`,
   `pages[].jsonld[].fields_present`, `pages[].jsonld[].errors`.
 - **Threshold:** one page. Justification: a parse failure is a literal defect in
   the response, with no sampling variance to average out; how widely a template
@@ -284,7 +285,7 @@ in `scripts/diagnose.py`, one function per rule, in the order written here.
   shows at least one currency amount, and none of those amounts equals the
   marked-up price.
 - **Evidence read:** `pages[].url`, `pages[].status`, `pages[].page_type`,
-  `pages[].jsonld[].type`, `pages[].jsonld[].values`,
+  `pages[].jsonld[].type`, `pages[].jsonld[].types`, `pages[].jsonld[].values`,
   `pages[].jsonld[].contradicts_visible_text`.
 - **Threshold:** one page. Justification: each contradiction is a direct
   observation of a wrong price on a specific product; `breadth` carries how many

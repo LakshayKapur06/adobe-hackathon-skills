@@ -1,0 +1,62 @@
+[
+  {
+    "name": "storefront-template-noindex",
+    "pages": {
+      "/products/oak": "<html lang='en'><head><meta name='robots' content='noindex, follow'></head><body><h1>Oak table</h1></body></html>",
+      "/products/elm": "<html lang='en'><head><meta name='robots' content='noindex'></head><body><h1>Elm chair</h1></body></html>"
+    },
+    "observations": {
+      "/products/oak": {"page_type": "product", "meta_robots": ["noindex", "follow"]},
+      "/products/elm": {"page_type": "product", "meta_robots": ["noindex"]}
+    },
+    "outcome": "finding",
+    "affected": ["/products/elm", "/products/oak"]
+  },
+  {
+    "name": "documentation-duplicate-is-intentional",
+    "pages": {
+      "/docs/install": "<html lang='en'><body><h1>Installation</h1><p>Install the supported version.</p></body></html>",
+      "/docs/install-preview": "<html lang='en'><head><meta name='robots' content='noindex'><link rel='canonical' href='/docs/install'></head><body><h1>Preview installation</h1><p>Working copy of a guide.</p></body></html>",
+      "/docs/update": "<html lang='en'><body><h1>Updates</h1><p>Read the release notes first.</p></body></html>"
+    },
+    "observations": {
+      "/docs/install": {"page_type": "doc", "meta_robots": []},
+      "/docs/install-preview": {"page_type": "doc", "canonical": "/docs/install", "canonical_self": false, "meta_robots": ["noindex"]},
+      "/docs/update": {"page_type": "doc", "meta_robots": []}
+    },
+    "outcome": "passed",
+    "affected": []
+  },
+  {
+    "name": "multilingual-publisher",
+    "pages": {
+      "/news/edicion": "<html lang='es'><head><meta name='robots' content='none'></head><body><h1>Edición semanal</h1></body></html>",
+      "/news/ausgabe": "<html lang='de'><head><meta name='robots' content='NOINDEX'></head><body><h1>Neue Ausgabe</h1></body></html>"
+    },
+    "observations": {
+      "/news/edicion": {"lang": "es", "page_type": "article", "meta_robots": ["none"]},
+      "/news/ausgabe": {"lang": "de", "page_type": "article", "meta_robots": ["noindex"]}
+    },
+    "outcome": "finding",
+    "affected": ["/news/ausgabe", "/news/edicion"]
+  },
+  {
+    "name": "javascript-site-with-static-indexing-directive",
+    "pages": {
+      "/docs/search": "<html lang='en'><head><meta name='robots' content='noindex'></head><body><script>document.body.textContent='Search documentation';</script></body></html>"
+    },
+    "observations": {
+      "/docs/search": {"page_type": "doc", "meta_robots": ["noindex"], "raw.text_len": 0, "rendered.available": false}
+    },
+    "outcome": "passed",
+    "affected": []
+  },
+  {
+    "name": "site-blocked-by-robots",
+    "robots": "User-agent: *\nDisallow: /\n",
+    "pages": {},
+    "observations": {},
+    "outcome": "not_assessed",
+    "affected": []
+  }
+]

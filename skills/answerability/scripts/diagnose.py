@@ -15,7 +15,7 @@ import json
 import os
 
 SKILL = "answerability"
-SUPPORTED_SCHEMA_MAJOR = "1"
+SUPPORTED_SCHEMA_MAJORS = ("1", "2")
 
 LONG_FORM_TYPES = ("article", "doc")
 LONG_WORDS = 1500
@@ -35,7 +35,7 @@ def ans_001(evidence, out):
     long_pages = [p for p in evidence["pages"]
                   if is_2xx(p["status"]) and p["page_type"] in LONG_FORM_TYPES
                   and p["text"]["word_count"] >= LONG_WORDS
-                  and not any(n["type"] in NEWS_TYPES for n in p["jsonld"])]
+                  and not any(t in NEWS_TYPES for node in p["jsonld"] for t in node.get("types", [node["type"]]))]
     if len(long_pages) < 2:
         out["not_assessed"].append({"rule_id": "ANS-001", "reason":
                                     "long-form article or doc pages of at least %d words sampled, news reporting "
@@ -102,9 +102,8 @@ RULES = (ans_001,)
 
 def diagnose(evidence):
     version = str(evidence.get("schema_version", ""))
-    if version.split(".")[0] != SUPPORTED_SCHEMA_MAJOR:
-        raise ValueError("unsupported evidence schema_version %r; this skill reads %s.x"
-                         % (version, SUPPORTED_SCHEMA_MAJOR))
+    if version.split(".")[0] not in SUPPORTED_SCHEMA_MAJORS:
+        raise ValueError("unsupported evidence schema_version %r; this skill reads 1.x and 2.x" % version)
     out = {"findings": [], "not_assessed": [], "passed": []}
     for rule in RULES:
         rule(evidence, out)

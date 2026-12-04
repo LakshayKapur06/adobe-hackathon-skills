@@ -38,8 +38,9 @@ def page(path, page_type="article", words=2000, headings=1, status=200, jsonld_t
 
 
 class TestANS001(unittest.TestCase):
-    def outcome(self, pages):
+    def outcome(self, pages, version="1.0.0"):
         e = copy.deepcopy(BASE)
+        e["schema_version"] = version
         e["pages"] = pages
         self.assertFalse(Validator(SCHEMAS["evidence.schema.json"], SCHEMAS).errors(e))
         result = diagnose.diagnose(e)
@@ -64,6 +65,15 @@ class TestANS001(unittest.TestCase):
     def test_news_reporting_is_excluded(self):
         pages = [page("/n%d" % i, "article", 2400, 1, jsonld_type="NewsArticle") for i in range(4)]
         self.assertEqual(self.outcome(pages)[0], "not_assessed")
+
+    def test_news_reporting_is_excluded_when_article_is_the_representative_type(self):
+        pages = [page("/n%d" % i, "article", 2400, 1, jsonld_type="Article") for i in range(4)]
+        for p in pages:
+            p["jsonld"][0]["types"] = ["Article"]
+        self.assertEqual(self.outcome(pages, "2.0.0")[0], "fired")
+        for p in pages:
+            p["jsonld"][0]["types"].append("NewsArticle")
+        self.assertEqual(self.outcome(pages, "2.0.0")[0], "not_assessed")
 
     def test_short_pages_and_other_types_never_count(self):
         pages = [page("/a%d" % i, "article", 900, 0) for i in range(3)] + \

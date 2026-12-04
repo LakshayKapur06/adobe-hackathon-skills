@@ -12,7 +12,8 @@ Supported keywords, which is exactly what schemas/*.json use and no more:
     $ref (local "#/$defs/x" and sibling-file "name.schema.json"), type, enum,
     const, properties, required, additionalProperties (false, closing the
     object, or a schema every unlisted property must satisfy), items, minItems,
-    maxItems, minLength, maxLength, minimum, maximum, exclusiveMinimum, pattern
+    maxItems, minLength, maxLength, minimum, maximum, exclusiveMinimum, pattern,
+    if, then, else, not
 
 Anything else in a schema raises UnsupportedKeyword rather than being ignored.
 A validator that silently skips a constraint is worse than no validator, since
@@ -25,7 +26,7 @@ SUPPORTED = {
     "$schema", "$id", "$defs", "title", "description", "$ref",
     "type", "enum", "const", "properties", "required", "additionalProperties",
     "items", "minItems", "maxItems", "minLength", "maxLength", "minimum",
-    "maximum", "exclusiveMinimum", "pattern",
+    "maximum", "exclusiveMinimum", "pattern", "if", "then", "else", "not",
 }
 
 TYPES = {
@@ -87,8 +88,8 @@ class Validator:
                 if key in ("properties", "$defs"):
                     for sub, subschema in value.items():
                         self._audit(subschema, "%s/%s/%s" % (path, key, sub))
-                elif key == "items":
-                    self._audit(value, path + "/items")
+                elif key in ("items", "if", "then", "else", "not"):
+                    self._audit(value, path + "/" + key)
 
     def _resolve(self, ref):
         if ref.startswith("#/"):
@@ -132,6 +133,19 @@ class Validator:
                 out.append("%s: expected type %s, got %s"
                            % (path, "/".join(names), type(value).__name__))
                 return
+
+        if "if" in schema:
+            errors = []
+            self._validate(value, schema["if"], path, errors)
+            branch = schema.get("else" if errors else "then")
+            if branch is not None:
+                self._validate(value, branch, path, out)
+
+        if "not" in schema:
+            errors = []
+            self._validate(value, schema["not"], path, errors)
+            if not errors:
+                out.append("%s: matched a forbidden schema" % path)
 
         if isinstance(value, str):
             if "minLength" in schema and len(value) < schema["minLength"]:

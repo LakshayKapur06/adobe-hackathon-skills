@@ -42,6 +42,7 @@ hand-assigned severities.
 | `max_pages` | no | Pages the collector samples. Default 30. |
 | `no_render`, `no_egress` | no | Skip browser rendering, or restrict HTTP requests to the exact input origin. |
 | `allow_local` | no | Permit the supplied trusted loopback fixture and its browser rendering. |
+| `recheck_from` | no | Path to a complete baseline audit for the same URL and settings. Use `--recheck-from` to prioritize its previously flagged pages within the usual crawl limits. |
 
 Nothing else is required. No API key, no account, no configuration. The whole
 procedure below runs as `scripts/run.py --url <site> --workdir <dir>`, under a
