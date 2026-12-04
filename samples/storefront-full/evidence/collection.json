@@ -1,0 +1,128 @@
+{
+  "stages_seconds": {
+    "robots_and_origin": 0.038,
+    "capabilities": 1.236,
+    "discovery": 0.08,
+    "render": 4.967,
+    "crawl": 0.241,
+    "user_agent_probe": 0.164,
+    "assemble_evidence": 0.031
+  },
+  "page_attempts": [
+    {
+      "url": "http://127.0.0.1:60634/",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/trail-tee",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/trail-tee",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/collections/all",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/collections/all",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/pages/about-us",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/pages/about-us",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/policies/refund-policy",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/policies/refund-policy",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/summit-cap",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/summit-cap",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/collections/graphic-tees",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/collections/graphic-tees",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/delta-socks",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/delta-socks",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/meadow-scarf",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/meadow-scarf",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/ridge-gloves",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/ridge-gloves",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/canyon-jacket",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/canyon-jacket",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/harbor-hoodie",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:60634/products/harbor-hoodie",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/retired-logo-tee",
+      "outcome": "http_error",
+      "status": 404,
+      "final_url": "http://127.0.0.1:60634/products/retired-logo-tee",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:60634/products/retired-classic-tee",
+      "outcome": "http_error",
+      "status": 404,
+      "final_url": "http://127.0.0.1:60634/products/retired-classic-tee",
+      "truncated": false
+    }
+  ],
+  "sampling_end": "frontier_exhausted",
+  "render_outcomes": {
+    "http://127.0.0.1:60634/": "rendered",
+    "http://127.0.0.1:60634/products/trail-tee": "rendered",
+    "http://127.0.0.1:60634/collections/all": "rendered",
+    "http://127.0.0.1:60634/pages/about-us": "rendered",
+    "http://127.0.0.1:60634/policies/refund-policy": "rendered",
+    "http://127.0.0.1:60634/products/summit-cap": "rendered",
+    "http://127.0.0.1:60634/collections/graphic-tees": "rendered",
+    "http://127.0.0.1:60634/products/delta-socks": "rendered",
+    "http://127.0.0.1:60634/products/meadow-scarf": "rendered",
+    "http://127.0.0.1:60634/products/ridge-gloves": "rendered",
+    "http://127.0.0.1:60634/products/canyon-jacket": "rendered",
+    "http://127.0.0.1:60634/products/harbor-hoodie": "rendered",
+    "http://127.0.0.1:60634/products/retired-logo-tee": "not_html_or_unsuccessful",
+    "http://127.0.0.1:60634/products/retired-classic-tee": "not_html_or_unsuccessful"
+  }
+}

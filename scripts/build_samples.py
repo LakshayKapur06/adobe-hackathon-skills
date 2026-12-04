@@ -7,7 +7,7 @@ sites in tests/fixtures/archetypes/, served locally, so nothing about a real
 brand is published. Together they show the capability matrix rather than claim
 it:
 
-- storefront-full: browser and network available. The richest report.
+- storefront-full: a browser on a storefront fixture. The richest report.
 - spa-shell-browser: a client-rendered site with a browser, where the empty
   server response is the critical finding and the markup finding beneath it is
   marked conditional.
@@ -34,7 +34,7 @@ import run as pipeline  # noqa: E402
 from test_archetypes import ArchetypeServer, ARCHETYPES  # noqa: E402
 
 SAMPLES = (
-    ("storefront-full", "storefront-defects", {"render": True, "egress": True}),
+    ("storefront-full", "storefront-defects", {"render": True, "egress": False}),
     ("spa-shell-browser", "spa-shell", {"render": True, "egress": False}),
     ("spa-shell-no-browser", "spa-shell", {"render": False, "egress": False}),
 )

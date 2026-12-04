@@ -1,16 +1,16 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "site": {
-    "input": "http://127.0.0.1:54523",
-    "resolved_origin": "http://127.0.0.1:54523",
+    "input": "http://127.0.0.1:59512",
+    "resolved_origin": "http://127.0.0.1:59512",
     "registrable_domain": "127.0.0.1",
     "detected_locales": [
       "en"
     ]
   },
   "run_context": {
-    "started_at": "2026-09-13T17:58:13Z",
-    "finished_at": "2026-09-13T17:58:21Z",
+    "started_at": "2026-12-04T15:17:41Z",
+    "finished_at": "2026-12-04T15:17:45Z",
     "capabilities": {
       "js_render": true,
       "egress": false,
@@ -41,7 +41,7 @@
   },
   "robots": {
     "fetched": true,
-    "url": "http://127.0.0.1:54523/robots.txt",
+    "url": "http://127.0.0.1:59512/robots.txt",
     "status": 200,
     "parse_ok": false,
     "parse_reason": "not_plausibly_robots",
@@ -61,7 +61,7 @@
   },
   "sitemaps": [
     {
-      "url": "http://127.0.0.1:54523/sitemap.xml",
+      "url": "http://127.0.0.1:59512/sitemap.xml",
       "status": 200,
       "url_count": null,
       "lastmod_present_ratio": null,
@@ -108,26 +108,26 @@
   },
   "pages": [
     {
-      "url": "http://127.0.0.1:54523/",
-      "final_url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
+      "final_url": "http://127.0.0.1:59512/",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:58:13Z",
+      "fetched_at": "2026-12-04T15:17:41Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:54523/",
+      "canonical": "http://127.0.0.1:59512/",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "home",
       "page_type_confidence": 0.95,
       "raw": {
-        "bytes": 8628,
+        "bytes": 8650,
         "text_len": 0,
         "hidden_text_len": 0,
         "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -170,10 +170,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 2.2,
-        "connect_ms": 0.7,
-        "fetch_ms": 2.5,
-        "render_ms": 1088.6
+        "ttfb_ms": 6.4,
+        "connect_ms": 5.4,
+        "fetch_ms": 6.5,
+        "render_ms": 544.2
       },
       "provenance": {
         "layer": "first_party",
@@ -181,26 +181,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
-      "final_url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
+      "final_url": "http://127.0.0.1:59512/warranty",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:58:18Z",
+      "fetched_at": "2026-12-04T15:17:43Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:54523/",
+      "canonical": "http://127.0.0.1:59512/",
       "canonical_self": false,
       "lang": "en",
       "hreflang": [],
       "page_type": "policy",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 8628,
+        "bytes": 8650,
         "text_len": 0,
         "hidden_text_len": 0,
         "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -243,10 +243,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 12.1,
-        "connect_ms": 10.3,
-        "fetch_ms": 12.5,
-        "render_ms": 1645.5
+        "ttfb_ms": 10.8,
+        "connect_ms": 9.8,
+        "fetch_ms": 11.0,
+        "render_ms": 1065.7
       },
       "provenance": {
         "layer": "first_party",
@@ -254,26 +254,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:54523/aboutus",
-      "final_url": "http://127.0.0.1:54523/aboutus",
+      "url": "http://127.0.0.1:59512/aboutus",
+      "final_url": "http://127.0.0.1:59512/aboutus",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:58:18Z",
+      "fetched_at": "2026-12-04T15:17:43Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:54523/",
+      "canonical": "http://127.0.0.1:59512/",
       "canonical_self": false,
       "lang": "en",
       "hreflang": [],
       "page_type": "about",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 8628,
+        "bytes": 8650,
         "text_len": 0,
         "hidden_text_len": 0,
         "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -316,10 +316,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 13.9,
-        "connect_ms": 12.4,
-        "fetch_ms": 14.1,
-        "render_ms": 1668.2
+        "ttfb_ms": 1.8,
+        "connect_ms": 0.4,
+        "fetch_ms": 2.0,
+        "render_ms": 1070.2
       },
       "provenance": {
         "layer": "first_party",
@@ -327,26 +327,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:54523/grievance",
-      "final_url": "http://127.0.0.1:54523/grievance",
+      "url": "http://127.0.0.1:59512/grievance",
+      "final_url": "http://127.0.0.1:59512/grievance",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:58:18Z",
+      "fetched_at": "2026-12-04T15:17:43Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:54523/",
+      "canonical": "http://127.0.0.1:59512/",
       "canonical_self": false,
       "lang": "en",
       "hreflang": [],
       "page_type": "policy",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 8628,
+        "bytes": 8650,
         "text_len": 0,
         "hidden_text_len": 0,
         "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -389,10 +389,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 15.1,
-        "connect_ms": 13.3,
-        "fetch_ms": 15.4,
-        "render_ms": 1693.2
+        "ttfb_ms": 1.4,
+        "connect_ms": 0.4,
+        "fetch_ms": 1.5,
+        "render_ms": 1059.5
       },
       "provenance": {
         "layer": "first_party",
@@ -400,26 +400,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:54523/extended-warranty",
-      "final_url": "http://127.0.0.1:54523/extended-warranty",
+      "url": "http://127.0.0.1:59512/extended-warranty",
+      "final_url": "http://127.0.0.1:59512/extended-warranty",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:58:18Z",
+      "fetched_at": "2026-12-04T15:17:43Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:54523/",
+      "canonical": "http://127.0.0.1:59512/",
       "canonical_self": false,
       "lang": "en",
       "hreflang": [],
       "page_type": "policy",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 8628,
+        "bytes": 8650,
         "text_len": 0,
         "hidden_text_len": 0,
         "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -462,10 +462,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 14.2,
-        "connect_ms": 12.6,
-        "fetch_ms": 14.5,
-        "render_ms": 1016.5
+        "ttfb_ms": 11.5,
+        "connect_ms": 10.3,
+        "fetch_ms": 11.7,
+        "render_ms": 582.8
       },
       "provenance": {
         "layer": "first_party",
@@ -476,10 +476,10 @@
   "link_graph": {
     "edges": [],
     "orphans": [
-      "http://127.0.0.1:54523/warranty",
-      "http://127.0.0.1:54523/aboutus",
-      "http://127.0.0.1:54523/grievance",
-      "http://127.0.0.1:54523/extended-warranty"
+      "http://127.0.0.1:59512/warranty",
+      "http://127.0.0.1:59512/aboutus",
+      "http://127.0.0.1:59512/grievance",
+      "http://127.0.0.1:59512/extended-warranty"
     ],
     "max_depth_from_home": 0
   },
@@ -495,98 +495,98 @@
   },
   "ua_probe": [
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "browser-ua",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "GPTBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "ClaudeBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "PerplexityBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "OAI-SearchBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "CCBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "user_agent": "Googlebot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "browser-ua",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "GPTBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "ClaudeBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "PerplexityBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "OAI-SearchBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "CCBot",
       "status": 200,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:54523/warranty",
+      "url": "http://127.0.0.1:59512/warranty",
       "user_agent": "Googlebot",
       "status": 200,
       "text_len": 0,
@@ -615,12 +615,12 @@
   ],
   "errors": [
     {
-      "url": "http://127.0.0.1:54523/robots.txt",
+      "url": "http://127.0.0.1:59512/robots.txt",
       "stage": "robots",
       "message": "not a robots.txt: the body is an HTML document (content-type text/html); treated as absent, no restrictions"
     },
     {
-      "url": "http://127.0.0.1:54523/",
+      "url": "http://127.0.0.1:59512/",
       "stage": "discovery",
       "message": "soft-404 baseline sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855: two paths that cannot exist both returned status 200 with this identical body"
     }

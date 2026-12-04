@@ -1,19 +1,19 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "site": {
-    "input": "http://127.0.0.1:53604",
-    "resolved_origin": "http://127.0.0.1:53604",
+    "input": "http://127.0.0.1:60634",
+    "resolved_origin": "http://127.0.0.1:60634",
     "registrable_domain": "127.0.0.1",
     "detected_locales": [
       "en"
     ]
   },
   "run_context": {
-    "started_at": "2026-09-13T17:57:33Z",
-    "finished_at": "2026-09-13T17:58:02Z",
+    "started_at": "2026-12-04T15:17:32Z",
+    "finished_at": "2026-12-04T15:17:39Z",
     "capabilities": {
       "js_render": true,
-      "egress": true,
+      "egress": false,
       "renderer": "system-chromium:chrome"
     },
     "budgets": {
@@ -22,15 +22,21 @@
       "render_s": 60,
       "external_s": 90
     },
-    "degradations": [],
+    "degradations": [
+      {
+        "what": "external",
+        "reason": "third-party egress disabled (--no-egress)",
+        "impact": "corroboration rules are not assessed: nothing off-site could be reached"
+      }
+    ],
     "corroboration": {
-      "method": "keyless",
+      "method": "none",
       "provider_unavailable": []
     }
   },
   "robots": {
     "fetched": true,
-    "url": "http://127.0.0.1:53604/robots.txt",
+    "url": "http://127.0.0.1:60634/robots.txt",
     "status": 200,
     "parse_ok": true,
     "parse_reason": "ok",
@@ -57,12 +63,12 @@
       "Bingbot": "allowed"
     },
     "sitemaps": [
-      "http://127.0.0.1:53604/sitemap.xml"
+      "http://127.0.0.1:60634/sitemap.xml"
     ]
   },
   "sitemaps": [
     {
-      "url": "http://127.0.0.1:53604/sitemap.xml",
+      "url": "http://127.0.0.1:60634/sitemap.xml",
       "status": 200,
       "url_count": 14,
       "lastmod_present_ratio": 0.0,
@@ -119,26 +125,26 @@
   },
   "pages": [
     {
-      "url": "http://127.0.0.1:53604/",
-      "final_url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
+      "final_url": "http://127.0.0.1:60634/",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:33Z",
+      "fetched_at": "2026-12-04T15:17:32Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:53604/",
+      "canonical": "http://127.0.0.1:60634/",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "home",
       "page_type_confidence": 0.95,
       "raw": {
-        "bytes": 2721,
+        "bytes": 2744,
         "text_len": 1574,
         "hidden_text_len": 19,
         "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6",
@@ -245,6 +251,9 @@
       "jsonld": [
         {
           "type": "Organization",
+          "types": [
+            "Organization"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -255,8 +264,8 @@
           ],
           "values": {
             "name": "Northwind Threads",
-            "url": "http://127.0.0.1:53604/",
-            "logo": "http://127.0.0.1:53604/logo.png",
+            "url": "http://127.0.0.1:60634/",
+            "logo": "http://127.0.0.1:60634/logo.png",
             "sameAs": " |  | "
           },
           "contradicts_visible_text": false
@@ -278,10 +287,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 26.5,
-        "connect_ms": 24.4,
-        "fetch_ms": 26.7,
-        "render_ms": 1066.5
+        "ttfb_ms": 27.6,
+        "connect_ms": 24.6,
+        "fetch_ms": 27.8,
+        "render_ms": 610.8
       },
       "provenance": {
         "layer": "first_party",
@@ -289,12 +298,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/trail-tee",
-      "final_url": "http://127.0.0.1:53604/products/trail-tee",
+      "url": "http://127.0.0.1:60634/products/trail-tee",
+      "final_url": "http://127.0.0.1:60634/products/trail-tee",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:36Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -304,14 +313,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/trail-tee",
+      "canonical": "http://127.0.0.1:60634/products/trail-tee",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 2722,
+        "bytes": 2752,
         "text_len": 1566,
         "hidden_text_len": 19,
         "text_hash": "sha256:9b2f36be95dac8c0f9027f3b037e06077d7413089d1d56d29bc94627c5818106",
@@ -376,6 +385,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -410,10 +422,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 5.9,
-        "connect_ms": 4.7,
-        "fetch_ms": 6.1,
-        "render_ms": 1754.9
+        "ttfb_ms": 12.2,
+        "connect_ms": 10.0,
+        "fetch_ms": 12.4,
+        "render_ms": 1158.6
       },
       "provenance": {
         "layer": "first_party",
@@ -421,26 +433,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/collections/all",
-      "final_url": "http://127.0.0.1:53604/collections/all",
+      "url": "http://127.0.0.1:60634/collections/all",
+      "final_url": "http://127.0.0.1:60634/collections/all",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:53604/collections/all",
+      "canonical": "http://127.0.0.1:60634/collections/all",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "category",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 1683,
+        "bytes": 1702,
         "text_len": 781,
         "hidden_text_len": 19,
         "text_hash": "sha256:8cfe9744bfe0c0b9f42784a6268d8f53daf564ae563c21b3c3b0fb2a2d82d88a",
@@ -561,10 +573,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 14.6,
-        "connect_ms": 12.8,
-        "fetch_ms": 15.1,
-        "render_ms": 1771.5
+        "ttfb_ms": 29.8,
+        "connect_ms": 26.6,
+        "fetch_ms": 30.0,
+        "render_ms": 1154.1
       },
       "provenance": {
         "layer": "first_party",
@@ -572,26 +584,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
-      "final_url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
+      "final_url": "http://127.0.0.1:60634/pages/about-us",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:53604/pages/about-us",
+      "canonical": "http://127.0.0.1:60634/pages/about-us",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "about",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 2418,
+        "bytes": 2441,
         "text_len": 1813,
         "hidden_text_len": 19,
         "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9",
@@ -670,10 +682,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 11.8,
-        "connect_ms": 10.1,
-        "fetch_ms": 12.1,
-        "render_ms": 1755.7
+        "ttfb_ms": 16.8,
+        "connect_ms": 14.2,
+        "fetch_ms": 17.1,
+        "render_ms": 1148.2
       },
       "provenance": {
         "layer": "first_party",
@@ -681,26 +693,26 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/policies/refund-policy",
-      "final_url": "http://127.0.0.1:53604/policies/refund-policy",
+      "url": "http://127.0.0.1:60634/policies/refund-policy",
+      "final_url": "http://127.0.0.1:60634/policies/refund-policy",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
         "cache_control": null
       },
       "meta_robots": [],
-      "canonical": "http://127.0.0.1:53604/policies/refund-policy",
+      "canonical": "http://127.0.0.1:60634/policies/refund-policy",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "policy",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 2344,
+        "bytes": 2366,
         "text_len": 1733,
         "hidden_text_len": 19,
         "text_hash": "sha256:6beca9755c8bf397a522c3828e2a7a101d33977daad63aaca0606649ab60baa3",
@@ -779,10 +791,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 14.0,
-        "connect_ms": 12.0,
-        "fetch_ms": 14.3,
-        "render_ms": 1647.4
+        "ttfb_ms": 14.2,
+        "connect_ms": 11.3,
+        "fetch_ms": 14.5,
+        "render_ms": 1120.7
       },
       "provenance": {
         "layer": "first_party",
@@ -790,12 +802,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/summit-cap",
-      "final_url": "http://127.0.0.1:53604/products/summit-cap",
+      "url": "http://127.0.0.1:60634/products/summit-cap",
+      "final_url": "http://127.0.0.1:60634/products/summit-cap",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -805,14 +817,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/summit-cap",
+      "canonical": "http://127.0.0.1:60634/products/summit-cap",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 2772,
+        "bytes": 2802,
         "text_len": 1594,
         "hidden_text_len": 19,
         "text_hash": "sha256:7f416db85cbc22a0070be4edc182c85850a79c0f9966d114f880f86da5239377",
@@ -877,6 +889,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -911,10 +926,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 3.7,
-        "connect_ms": 0.9,
-        "fetch_ms": 4.0,
-        "render_ms": 1671.2
+        "ttfb_ms": 13.7,
+        "connect_ms": 11.2,
+        "fetch_ms": 13.8,
+        "render_ms": 1104.7
       },
       "provenance": {
         "layer": "first_party",
@@ -922,12 +937,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/collections/graphic-tees",
-      "final_url": "http://127.0.0.1:53604/collections/graphic-tees",
+      "url": "http://127.0.0.1:60634/collections/graphic-tees",
+      "final_url": "http://127.0.0.1:60634/collections/graphic-tees",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -937,14 +952,14 @@
         "noindex",
         "follow"
       ],
-      "canonical": "http://127.0.0.1:53604/collections/graphic-tees",
+      "canonical": "http://127.0.0.1:60634/collections/graphic-tees",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "category",
       "page_type_confidence": 0.6,
       "raw": {
-        "bytes": 1652,
+        "bytes": 1672,
         "text_len": 694,
         "hidden_text_len": 19,
         "text_hash": "sha256:4b15357d9f08a8e0d65018641e49619468b03cce7f6c99d8b13d96115d520d83",
@@ -1065,10 +1080,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 11.7,
-        "connect_ms": 9.6,
-        "fetch_ms": 12.1,
-        "render_ms": 1636.5
+        "ttfb_ms": 14.7,
+        "connect_ms": 11.7,
+        "fetch_ms": 14.8,
+        "render_ms": 1096.6
       },
       "provenance": {
         "layer": "first_party",
@@ -1076,12 +1091,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/delta-socks",
-      "final_url": "http://127.0.0.1:53604/products/delta-socks",
+      "url": "http://127.0.0.1:60634/products/delta-socks",
+      "final_url": "http://127.0.0.1:60634/products/delta-socks",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1091,14 +1106,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/delta-socks",
+      "canonical": "http://127.0.0.1:60634/products/delta-socks",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 2764,
+        "bytes": 2794,
         "text_len": 1582,
         "hidden_text_len": 19,
         "text_hash": "sha256:a5bd854fc68d05472afc288db8ddcc2b89b0feb990c5d09c7d998f1e70786625",
@@ -1163,6 +1178,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -1197,10 +1215,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 3.8,
-        "connect_ms": 1.1,
-        "fetch_ms": 4.1,
-        "render_ms": 1545.1
+        "ttfb_ms": 35.5,
+        "connect_ms": 12.9,
+        "fetch_ms": 35.6,
+        "render_ms": 1260.9
       },
       "provenance": {
         "layer": "first_party",
@@ -1208,12 +1226,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/meadow-scarf",
-      "final_url": "http://127.0.0.1:53604/products/meadow-scarf",
+      "url": "http://127.0.0.1:60634/products/meadow-scarf",
+      "final_url": "http://127.0.0.1:60634/products/meadow-scarf",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1223,14 +1241,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/meadow-scarf",
+      "canonical": "http://127.0.0.1:60634/products/meadow-scarf",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 3087,
+        "bytes": 3115,
         "text_len": 1593,
         "hidden_text_len": 19,
         "text_hash": "sha256:70fe6003be9aedfff08babfca98cbfa2200f814d90e795708ad69044a2bd4dc8",
@@ -1299,6 +1317,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -1340,10 +1361,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 21.9,
-        "connect_ms": 19.7,
-        "fetch_ms": 22.3,
-        "render_ms": 1528.5
+        "ttfb_ms": 12.8,
+        "connect_ms": 9.9,
+        "fetch_ms": 13.0,
+        "render_ms": 1279.4
       },
       "provenance": {
         "layer": "first_party",
@@ -1351,12 +1372,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/ridge-gloves",
-      "final_url": "http://127.0.0.1:53604/products/ridge-gloves",
+      "url": "http://127.0.0.1:60634/products/ridge-gloves",
+      "final_url": "http://127.0.0.1:60634/products/ridge-gloves",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1366,14 +1387,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/ridge-gloves",
+      "canonical": "http://127.0.0.1:60634/products/ridge-gloves",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 3093,
+        "bytes": 3121,
         "text_len": 1594,
         "hidden_text_len": 19,
         "text_hash": "sha256:7aee17182c3fcce4c53fc76cc2774368f99c0e6e7286544a87e1fcc613a92d35",
@@ -1442,6 +1463,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -1483,10 +1507,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 3.5,
-        "connect_ms": 1.0,
-        "fetch_ms": 3.8,
-        "render_ms": 1541.6
+        "ttfb_ms": 16.6,
+        "connect_ms": 14.1,
+        "fetch_ms": 16.7,
+        "render_ms": 1251.6
       },
       "provenance": {
         "layer": "first_party",
@@ -1494,12 +1518,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/canyon-jacket",
-      "final_url": "http://127.0.0.1:53604/products/canyon-jacket",
+      "url": "http://127.0.0.1:60634/products/canyon-jacket",
+      "final_url": "http://127.0.0.1:60634/products/canyon-jacket",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1509,14 +1533,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/canyon-jacket",
+      "canonical": "http://127.0.0.1:60634/products/canyon-jacket",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 2750,
+        "bytes": 2780,
         "text_len": 1576,
         "hidden_text_len": 19,
         "text_hash": "sha256:274e7c82c169f819805d4097e939b8e907161e1296fed9a26daaf170526a338c",
@@ -1581,6 +1605,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -1615,10 +1642,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 20.9,
-        "connect_ms": 19.4,
-        "fetch_ms": 21.2,
-        "render_ms": 1394.3
+        "ttfb_ms": 14.2,
+        "connect_ms": 11.1,
+        "fetch_ms": 14.4,
+        "render_ms": 817.5
       },
       "provenance": {
         "layer": "first_party",
@@ -1626,12 +1653,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/harbor-hoodie",
-      "final_url": "http://127.0.0.1:53604/products/harbor-hoodie",
+      "url": "http://127.0.0.1:60634/products/harbor-hoodie",
+      "final_url": "http://127.0.0.1:60634/products/harbor-hoodie",
       "status": 200,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1641,14 +1668,14 @@
         "noindex",
         "max-snippet:-1"
       ],
-      "canonical": "http://127.0.0.1:53604/products/harbor-hoodie",
+      "canonical": "http://127.0.0.1:60634/products/harbor-hoodie",
       "canonical_self": true,
       "lang": "en",
       "hreflang": [],
       "page_type": "product",
       "page_type_confidence": 0.9,
       "raw": {
-        "bytes": 2769,
+        "bytes": 2799,
         "text_len": 1589,
         "hidden_text_len": 19,
         "text_hash": "sha256:6e0c054891450543d9889a34b05ecd88b8188ac78cf3a9627ab3991a8fc3e122",
@@ -1713,6 +1740,9 @@
       "jsonld": [
         {
           "type": "Product",
+          "types": [
+            "Product"
+          ],
           "valid": true,
           "errors": [],
           "fields_present": [
@@ -1747,10 +1777,10 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 12.8,
-        "connect_ms": 10.9,
-        "fetch_ms": 13.0,
-        "render_ms": 1329.0
+        "ttfb_ms": 13.5,
+        "connect_ms": 11.1,
+        "fetch_ms": 13.7,
+        "render_ms": 825.7
       },
       "provenance": {
         "layer": "first_party",
@@ -1758,12 +1788,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/retired-logo-tee",
-      "final_url": "http://127.0.0.1:53604/products/retired-logo-tee",
+      "url": "http://127.0.0.1:60634/products/retired-logo-tee",
+      "final_url": "http://127.0.0.1:60634/products/retired-logo-tee",
       "status": 404,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1815,9 +1845,9 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 2.8,
-        "connect_ms": 1.1,
-        "fetch_ms": 3.0,
+        "ttfb_ms": 13.2,
+        "connect_ms": 12.1,
+        "fetch_ms": 13.4,
         "render_ms": null
       },
       "provenance": {
@@ -1826,12 +1856,12 @@
       }
     },
     {
-      "url": "http://127.0.0.1:53604/products/retired-classic-tee",
-      "final_url": "http://127.0.0.1:53604/products/retired-classic-tee",
+      "url": "http://127.0.0.1:60634/products/retired-classic-tee",
+      "final_url": "http://127.0.0.1:60634/products/retired-classic-tee",
       "status": 404,
       "redirect_chain": [],
       "content_type": "text/html; charset=utf-8",
-      "fetched_at": "2026-09-13T17:57:37Z",
+      "fetched_at": "2026-12-04T15:17:34Z",
       "headers": {
         "x_robots_tag": null,
         "last_modified": null,
@@ -1883,9 +1913,9 @@
       },
       "obstructions": [],
       "timing": {
-        "ttfb_ms": 2.8,
-        "connect_ms": 1.1,
-        "fetch_ms": 3.0,
+        "ttfb_ms": 15.5,
+        "connect_ms": 14.4,
+        "fetch_ms": 15.9,
         "render_ms": null
       },
       "provenance": {
@@ -1897,313 +1927,313 @@
   "link_graph": {
     "edges": [
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/trail-tee"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/trail-tee"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/harbor-hoodie"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/harbor-hoodie"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/summit-cap"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/summit-cap"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/delta-socks"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/delta-socks"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/canyon-jacket"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/canyon-jacket"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/meadow-scarf"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/meadow-scarf"
       ],
       [
-        "http://127.0.0.1:53604/",
-        "http://127.0.0.1:53604/products/ridge-gloves"
+        "http://127.0.0.1:60634/",
+        "http://127.0.0.1:60634/products/ridge-gloves"
       ],
       [
-        "http://127.0.0.1:53604/products/trail-tee",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/trail-tee",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/trail-tee",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/trail-tee",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/trail-tee",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/trail-tee",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/trail-tee",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/trail-tee",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/trail-tee",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/trail-tee",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/trail-tee"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/trail-tee"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/harbor-hoodie"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/harbor-hoodie"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/summit-cap"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/summit-cap"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/delta-socks"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/delta-socks"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/canyon-jacket"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/canyon-jacket"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/meadow-scarf"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/meadow-scarf"
       ],
       [
-        "http://127.0.0.1:53604/collections/all",
-        "http://127.0.0.1:53604/products/ridge-gloves"
+        "http://127.0.0.1:60634/collections/all",
+        "http://127.0.0.1:60634/products/ridge-gloves"
       ],
       [
-        "http://127.0.0.1:53604/pages/about-us",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/pages/about-us",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/pages/about-us",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/pages/about-us",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/pages/about-us",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/pages/about-us",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/pages/about-us",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/pages/about-us",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/policies/refund-policy",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/policies/refund-policy",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/policies/refund-policy",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/policies/refund-policy",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/policies/refund-policy",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/policies/refund-policy",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/policies/refund-policy",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/policies/refund-policy",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/summit-cap",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/summit-cap",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/summit-cap",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/summit-cap",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/summit-cap",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/summit-cap",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/summit-cap",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/summit-cap",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/summit-cap",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/summit-cap",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/trail-tee"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/trail-tee"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/harbor-hoodie"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/harbor-hoodie"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/summit-cap"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/summit-cap"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/delta-socks"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/delta-socks"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/canyon-jacket"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/canyon-jacket"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/meadow-scarf"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/meadow-scarf"
       ],
       [
-        "http://127.0.0.1:53604/collections/graphic-tees",
-        "http://127.0.0.1:53604/products/ridge-gloves"
+        "http://127.0.0.1:60634/collections/graphic-tees",
+        "http://127.0.0.1:60634/products/ridge-gloves"
       ],
       [
-        "http://127.0.0.1:53604/products/delta-socks",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/delta-socks",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/delta-socks",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/delta-socks",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/delta-socks",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/delta-socks",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/delta-socks",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/delta-socks",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/delta-socks",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/delta-socks",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/products/meadow-scarf",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/meadow-scarf",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/meadow-scarf",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/meadow-scarf",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/meadow-scarf",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/meadow-scarf",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/meadow-scarf",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/meadow-scarf",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/meadow-scarf",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/meadow-scarf",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/products/ridge-gloves",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/ridge-gloves",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/ridge-gloves",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/ridge-gloves",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/ridge-gloves",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/ridge-gloves",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/ridge-gloves",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/ridge-gloves",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/ridge-gloves",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/ridge-gloves",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/products/canyon-jacket",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/canyon-jacket",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/canyon-jacket",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/canyon-jacket",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/canyon-jacket",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/canyon-jacket",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/canyon-jacket",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/canyon-jacket",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/canyon-jacket",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/canyon-jacket",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ],
       [
-        "http://127.0.0.1:53604/products/harbor-hoodie",
-        "http://127.0.0.1:53604/"
+        "http://127.0.0.1:60634/products/harbor-hoodie",
+        "http://127.0.0.1:60634/"
       ],
       [
-        "http://127.0.0.1:53604/products/harbor-hoodie",
-        "http://127.0.0.1:53604/collections/all"
+        "http://127.0.0.1:60634/products/harbor-hoodie",
+        "http://127.0.0.1:60634/collections/all"
       ],
       [
-        "http://127.0.0.1:53604/products/harbor-hoodie",
-        "http://127.0.0.1:53604/collections/graphic-tees"
+        "http://127.0.0.1:60634/products/harbor-hoodie",
+        "http://127.0.0.1:60634/collections/graphic-tees"
       ],
       [
-        "http://127.0.0.1:53604/products/harbor-hoodie",
-        "http://127.0.0.1:53604/pages/about-us"
+        "http://127.0.0.1:60634/products/harbor-hoodie",
+        "http://127.0.0.1:60634/pages/about-us"
       ],
       [
-        "http://127.0.0.1:53604/products/harbor-hoodie",
-        "http://127.0.0.1:53604/policies/refund-policy"
+        "http://127.0.0.1:60634/products/harbor-hoodie",
+        "http://127.0.0.1:60634/policies/refund-policy"
       ]
     ],
     "orphans": [
-      "http://127.0.0.1:53604/products/retired-logo-tee",
-      "http://127.0.0.1:53604/products/retired-classic-tee"
+      "http://127.0.0.1:60634/products/retired-logo-tee",
+      "http://127.0.0.1:60634/products/retired-classic-tee"
     ],
     "max_depth_from_home": 1
   },
@@ -2213,7 +2243,7 @@
       "kind": "legal_name",
       "value_raw": "Northwind Threads",
       "value_normalized": "northwind threads",
-      "source_url": "http://127.0.0.1:53604/",
+      "source_url": "http://127.0.0.1:60634/",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 8
@@ -2223,7 +2253,7 @@
       "kind": "price",
       "value_raw": "₹999.00",
       "value_normalized": "₹999.00",
-      "source_url": "http://127.0.0.1:53604/products/trail-tee",
+      "source_url": "http://127.0.0.1:60634/products/trail-tee",
       "locator": "text@102",
       "extraction_method": "visible_text",
       "observed_count": 7
@@ -2233,7 +2263,7 @@
       "kind": "price",
       "value_raw": "1499.00",
       "value_normalized": "1499.00",
-      "source_url": "http://127.0.0.1:53604/products/meadow-scarf",
+      "source_url": "http://127.0.0.1:60634/products/meadow-scarf",
       "locator": "offers.price",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2243,7 +2273,7 @@
       "kind": "product_name",
       "value_raw": "Canyon Jacket",
       "value_normalized": "canyon jacket",
-      "source_url": "http://127.0.0.1:53604/products/canyon-jacket",
+      "source_url": "http://127.0.0.1:60634/products/canyon-jacket",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2253,7 +2283,7 @@
       "kind": "product_name",
       "value_raw": "Delta Socks",
       "value_normalized": "delta socks",
-      "source_url": "http://127.0.0.1:53604/products/delta-socks",
+      "source_url": "http://127.0.0.1:60634/products/delta-socks",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2263,7 +2293,7 @@
       "kind": "product_name",
       "value_raw": "Harbor Hoodie",
       "value_normalized": "harbor hoodie",
-      "source_url": "http://127.0.0.1:53604/products/harbor-hoodie",
+      "source_url": "http://127.0.0.1:60634/products/harbor-hoodie",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2273,7 +2303,7 @@
       "kind": "product_name",
       "value_raw": "Meadow Scarf",
       "value_normalized": "meadow scarf",
-      "source_url": "http://127.0.0.1:53604/products/meadow-scarf",
+      "source_url": "http://127.0.0.1:60634/products/meadow-scarf",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2283,7 +2313,7 @@
       "kind": "product_name",
       "value_raw": "Ridge Gloves",
       "value_normalized": "ridge gloves",
-      "source_url": "http://127.0.0.1:53604/products/ridge-gloves",
+      "source_url": "http://127.0.0.1:60634/products/ridge-gloves",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2293,7 +2323,7 @@
       "kind": "product_name",
       "value_raw": "Summit Cap",
       "value_normalized": "summit cap",
-      "source_url": "http://127.0.0.1:53604/products/summit-cap",
+      "source_url": "http://127.0.0.1:60634/products/summit-cap",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2303,7 +2333,7 @@
       "kind": "product_name",
       "value_raw": "Trail Tee",
       "value_normalized": "trail tee",
-      "source_url": "http://127.0.0.1:53604/products/trail-tee",
+      "source_url": "http://127.0.0.1:60634/products/trail-tee",
       "locator": "name",
       "extraction_method": "jsonld",
       "observed_count": 2
@@ -2313,7 +2343,7 @@
       "kind": "tagline",
       "value_raw": "Northwind Threads",
       "value_normalized": "northwind threads",
-      "source_url": "http://127.0.0.1:53604/",
+      "source_url": "http://127.0.0.1:60634/",
       "locator": "h1",
       "extraction_method": "visible_text",
       "observed_count": 1
@@ -2412,119 +2442,107 @@
     }
   ],
   "external": {
-    "attempted": true,
-    "method": "keyless",
-    "frontier_size": 3,
+    "attempted": false,
+    "method": "none",
+    "frontier_size": 0,
     "truncated": false,
-    "origins": [
-      {
-        "registrable_domain": "wikipedia.org",
-        "source_type": "encyclopedic",
-        "urls": [
-          "https://en.wikipedia.org/wiki/F_Sharp_%28programming_language%29",
-          "https://en.wikipedia.org/wiki/All-Star_Squadron",
-          "https://en.wikipedia.org/wiki/Microsoft_SQL_Server"
-        ],
-        "syndication_cluster": null,
-        "brand_owned": false
-      }
-    ],
+    "origins": [],
     "hits": []
   },
   "ua_probe": [
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "browser-ua",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "GPTBot",
       "status": 403,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "ClaudeBot",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "PerplexityBot",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "OAI-SearchBot",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "CCBot",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/",
+      "url": "http://127.0.0.1:60634/",
       "user_agent": "Googlebot",
       "status": 200,
       "text_len": 1574,
       "text_hash": "sha256:99f5577a928c26cbe6df27b7562dc7056ec628754f72b8676c70b65b97a55bc6"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "browser-ua",
       "status": 200,
       "text_len": 1813,
       "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "GPTBot",
       "status": 403,
       "text_len": 0,
       "text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "ClaudeBot",
       "status": 200,
       "text_len": 1813,
       "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "PerplexityBot",
       "status": 200,
       "text_len": 1813,
       "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "OAI-SearchBot",
       "status": 200,
       "text_len": 1813,
       "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "CCBot",
       "status": 200,
       "text_len": 1813,
       "text_hash": "sha256:55a6c7b937b50a120fbb8f17a5c9f228a0fbb6d7284b6c2762907b8d6e9a4ee9"
     },
     {
-      "url": "http://127.0.0.1:53604/pages/about-us",
+      "url": "http://127.0.0.1:60634/pages/about-us",
       "user_agent": "Googlebot",
       "status": 200,
       "text_len": 1813,
@@ -2553,19 +2571,14 @@
   ],
   "errors": [
     {
-      "url": "http://127.0.0.1:53604/products/retired-logo-tee",
+      "url": "http://127.0.0.1:60634/products/retired-logo-tee",
       "stage": "fetch",
       "message": "returned HTTP 404"
     },
     {
-      "url": "http://127.0.0.1:53604/products/retired-classic-tee",
+      "url": "http://127.0.0.1:60634/products/retired-classic-tee",
       "stage": "fetch",
       "message": "returned HTTP 404"
-    },
-    {
-      "url": "https://api.wikimedia.org/robots.txt",
-      "stage": "robots",
-      "message": "not a robots.txt: the body is an HTML document (content-type text/html); treated as absent, no restrictions"
     }
   ]
 }

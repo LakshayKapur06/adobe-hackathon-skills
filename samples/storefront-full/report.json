@@ -1,5 +1,5 @@
 {
-  "audited_at": "2026-09-13T17:57:33Z",
+  "audited_at": "2026-12-04T15:17:32Z",
   "checks_passed": [
     {
       "rule_id": "ACC-001",
@@ -27,7 +27,7 @@
     },
     {
       "rule_id": "ARR-001",
-      "summary": "Median server response time (time to first byte minus connection setup) is 2 ms across 12 pages, within web.dev's 1,800 ms poor boundary"
+      "summary": "Median server response time (time to first byte minus connection setup) is 3 ms across 12 pages, within web.dev's 1,800 ms poor boundary"
     },
     {
       "rule_id": "IDM-001",
@@ -56,50 +56,50 @@
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:36Z",
-          "url": "http://127.0.0.1:53604/products/trail-tee"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/trail-tee"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/summit-cap"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/summit-cap"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/delta-socks"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/delta-socks"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/meadow-scarf"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/meadow-scarf"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/ridge-gloves"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/ridge-gloves"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/canyon-jacket"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/canyon-jacket"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "robots directives in effect: noindex",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/harbor-hoodie"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/harbor-hoodie"
         }
       ],
       "exceptions_checked": [
@@ -149,42 +149,42 @@
     {
       "category": "discoverability",
       "confidence": "medium",
-      "evidence": "Rendered 7 eligible product pages; a price appears in the rendered text of 5 and in neither the server text nor server JSON-LD of those 5. Examples: http://127.0.0.1:53604/products/trail-tee (rendered shows ₹999.00); http://127.0.0.1:53604/products/summit-cap (rendered shows ₹999.00); http://127.0.0.1:53604/products/delta-socks (rendered shows ₹999.00); http://127.0.0.1:53604/products/canyon-jacket (rendered shows ₹999.00); http://127.0.0.1:53604/products/harbor-hoodie (rendered shows ₹999.00).",
+      "evidence": "Rendered 7 eligible product pages; a price appears in the rendered text of 5 and in neither the server text nor server JSON-LD of those 5. Examples: http://127.0.0.1:60634/products/trail-tee (rendered shows ₹999.00); http://127.0.0.1:60634/products/summit-cap (rendered shows ₹999.00); http://127.0.0.1:60634/products/delta-socks (rendered shows ₹999.00); http://127.0.0.1:60634/products/canyon-jacket (rendered shows ₹999.00); http://127.0.0.1:60634/products/harbor-hoodie (rendered shows ₹999.00).",
       "evidence_refs": [
         {
           "layer": "first_party",
           "method": "render",
           "observation": "no price token in server text or JSON-LD; rendered text contains ₹999.00",
-          "retrieved_at": "2026-09-13T17:57:36Z",
-          "url": "http://127.0.0.1:53604/products/trail-tee"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/trail-tee"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "no price token in server text or JSON-LD; rendered text contains ₹999.00",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/summit-cap"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/summit-cap"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "no price token in server text or JSON-LD; rendered text contains ₹999.00",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/delta-socks"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/delta-socks"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "no price token in server text or JSON-LD; rendered text contains ₹999.00",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/canyon-jacket"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/canyon-jacket"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "no price token in server text or JSON-LD; rendered text contains ₹999.00",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/harbor-hoodie"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/harbor-hoodie"
         }
       ],
       "exceptions_checked": [
@@ -241,8 +241,8 @@
           "layer": "first_party",
           "method": "render",
           "observation": "sameAs declared with no absolute URL",
-          "retrieved_at": "2026-09-13T17:57:33Z",
-          "url": "http://127.0.0.1:53604/"
+          "retrieved_at": "2026-12-04T15:17:32Z",
+          "url": "http://127.0.0.1:60634/"
         }
       ],
       "exceptions_checked": [
@@ -289,21 +289,21 @@
     {
       "category": "discoverability",
       "confidence": "low",
-      "evidence": "The same client sent the same request with different user-agent strings: browser-ua received 2xx, while GPTBot received a refusal (GPTBot: 403 on http://127.0.0.1:53604/, 403 on http://127.0.0.1:53604/pages/about-us). robots.txt admits these agents. This compares two header strings, not a browser against a crawler, and cannot show how requests from the operators' own addresses are treated.",
+      "evidence": "The same client sent the same request with different user-agent strings: browser-ua received 2xx, while GPTBot received a refusal (GPTBot: 403 on http://127.0.0.1:60634/, 403 on http://127.0.0.1:60634/pages/about-us). robots.txt admits these agents. This compares two header strings, not a browser against a crawler, and cannot show how requests from the operators' own addresses are treated.",
       "evidence_refs": [
         {
           "layer": "first_party",
           "method": "fetch",
           "observation": "browser-ua 200; GPTBot 403",
-          "retrieved_at": "2026-09-13T17:57:33Z",
-          "url": "http://127.0.0.1:53604/"
+          "retrieved_at": "2026-12-04T15:17:32Z",
+          "url": "http://127.0.0.1:60634/"
         },
         {
           "layer": "first_party",
           "method": "fetch",
           "observation": "browser-ua 200; GPTBot 403",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/pages/about-us"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/pages/about-us"
         }
       ],
       "exceptions_checked": [
@@ -353,21 +353,21 @@
     {
       "category": "discoverability",
       "confidence": "high",
-      "evidence": "On 2 of 2 2xx pages with price markup, the page shows currency amounts and none equals the marked-up price: http://127.0.0.1:53604/products/meadow-scarf (markup 1499.00); http://127.0.0.1:53604/products/ridge-gloves (markup 1499.00).",
+      "evidence": "On 2 of 2 2xx pages with price markup, the page shows currency amounts and none equals the marked-up price: http://127.0.0.1:60634/products/meadow-scarf (markup 1499.00); http://127.0.0.1:60634/products/ridge-gloves (markup 1499.00).",
       "evidence_refs": [
         {
           "layer": "first_party",
           "method": "render",
           "observation": "markup price 1499.00 is not among the prices shown",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/meadow-scarf"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/meadow-scarf"
         },
         {
           "layer": "first_party",
           "method": "render",
           "observation": "markup price 1499.00 is not among the prices shown",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/ridge-gloves"
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/ridge-gloves"
         }
       ],
       "exceptions_checked": [
@@ -421,8 +421,8 @@
           "layer": "first_party",
           "method": "fetch",
           "observation": "claims promoted from first-party evidence: 8",
-          "retrieved_at": "2026-09-13T17:57:33Z",
-          "url": "http://127.0.0.1:53604/"
+          "retrieved_at": "2026-12-04T15:17:32Z",
+          "url": "http://127.0.0.1:60634/"
         }
       ],
       "exceptions_checked": [],
@@ -461,14 +461,14 @@
     {
       "category": "discoverability",
       "confidence": "low",
-      "evidence": "/llms.txt at http://127.0.0.1:53604 answered HTTP 404, so no /llms.txt is published. No major assistant is documented to read this file, so this is listed only as a low-cost hedge, not as a gap.",
+      "evidence": "/llms.txt at http://127.0.0.1:60634 answered HTTP 404, so no /llms.txt is published. No major assistant is documented to read this file, so this is listed only as a low-cost hedge, not as a gap.",
       "evidence_refs": [
         {
           "layer": "first_party",
           "method": "fetch",
           "observation": "HTTP 404, no file published",
-          "retrieved_at": "2026-09-13T17:57:33Z",
-          "url": "http://127.0.0.1:53604/llms.txt"
+          "retrieved_at": "2026-12-04T15:17:32Z",
+          "url": "http://127.0.0.1:60634/llms.txt"
         }
       ],
       "exceptions_checked": [],
@@ -496,7 +496,7 @@
         "success_criteria": "/llms.txt answers 200 with content that is not the site's soft-404 page.",
         "summary": "If it costs little, publish a short /llms.txt; do not expect it to change how assistants see the site.",
         "what": "Publish a plain-text /llms.txt summarising what the site is and linking its key pages.",
-        "where": "http://127.0.0.1:53604/llms.txt",
+        "where": "http://127.0.0.1:60634/llms.txt",
         "why": "It is a proposed convention some tools read; no major assistant documents consuming it, which is why this is a suggestion and never reported as a problem."
       },
       "symptom": [
@@ -507,21 +507,21 @@
     {
       "category": "discoverability",
       "confidence": "high",
-      "evidence": "2 of 14 sampled URLs (14%), all discovered from the site's own sitemap, navigation or links, returned an error: 404 http://127.0.0.1:53604/products/retired-logo-tee, 404 http://127.0.0.1:53604/products/retired-classic-tee.",
+      "evidence": "2 of 14 sampled URLs (14%), all discovered from the site's own sitemap, navigation or links, returned an error: 404 http://127.0.0.1:60634/products/retired-logo-tee, 404 http://127.0.0.1:60634/products/retired-classic-tee.",
       "evidence_refs": [
         {
           "layer": "first_party",
           "method": "fetch",
-          "observation": "HTTP 404 at http://127.0.0.1:53604/products/retired-logo-tee",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/retired-logo-tee"
+          "observation": "HTTP 404 at http://127.0.0.1:60634/products/retired-logo-tee",
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/retired-logo-tee"
         },
         {
           "layer": "first_party",
           "method": "fetch",
-          "observation": "HTTP 404 at http://127.0.0.1:53604/products/retired-classic-tee",
-          "retrieved_at": "2026-09-13T17:57:37Z",
-          "url": "http://127.0.0.1:53604/products/retired-classic-tee"
+          "observation": "HTTP 404 at http://127.0.0.1:60634/products/retired-classic-tee",
+          "retrieved_at": "2026-12-04T15:17:34Z",
+          "url": "http://127.0.0.1:60634/products/retired-classic-tee"
         }
       ],
       "exceptions_checked": [
@@ -577,8 +577,8 @@
       "rule_id": "FRC-001"
     },
     {
-      "enable_hint": "applies when the site states a founding year and its organization has a Wikidata item naming the site as official website",
-      "reason": "no founding-year claim with medium or high first-party confidence and an unambiguous name was matched to a Wikidata record (frontier: 3 sources)",
+      "enable_hint": "run with network access to public records and without --no-egress",
+      "reason": "the off-site check did not run (third-party network access was unavailable), so no claim was compared with a public record",
       "rule_id": "FRC-002"
     },
     {
@@ -594,14 +594,14 @@
   ],
   "run_context": {
     "capabilities": {
-      "egress": true,
+      "egress": false,
       "js_render": true,
       "renderer": "system-chromium:chrome"
     },
     "corroboration": {
-      "attempted": true,
-      "frontier_size": 3,
-      "method": "keyless",
+      "attempted": false,
+      "frontier_size": 0,
+      "method": "none",
       "provider_unavailable": [],
       "truncated": false
     },
@@ -611,9 +611,15 @@
       "errors": 2,
       "fetched": 14
     },
-    "degradations": [],
-    "elapsed_s": 29.0,
-    "finished_at": "2026-09-13T17:58:02Z",
+    "degradations": [
+      {
+        "impact": "corroboration rules are not assessed: nothing off-site could be reached",
+        "reason": "third-party egress disabled (--no-egress)",
+        "what": "external"
+      }
+    ],
+    "elapsed_s": 7.0,
+    "finished_at": "2026-12-04T15:17:39Z",
     "sampling": {
       "strata": [
         {
@@ -644,7 +650,7 @@
       ],
       "strategy": "stratified:sitemap+nav"
     },
-    "started_at": "2026-09-13T17:57:33Z"
+    "started_at": "2026-12-04T15:17:32Z"
   },
   "site": "127.0.0.1",
   "summary": {

@@ -1,0 +1,56 @@
+{
+  "stages_seconds": {
+    "robots_and_origin": 0.09,
+    "capabilities": 1.11,
+    "discovery": 0.086,
+    "render": 2.197,
+    "crawl": 0.028,
+    "user_agent_probe": 0.169,
+    "assemble_evidence": 0.026
+  },
+  "page_attempts": [
+    {
+      "url": "http://127.0.0.1:59512/",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:59512/",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:59512/warranty",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:59512/warranty",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:59512/aboutus",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:59512/aboutus",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:59512/grievance",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:59512/grievance",
+      "truncated": false
+    },
+    {
+      "url": "http://127.0.0.1:59512/extended-warranty",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:59512/extended-warranty",
+      "truncated": false
+    }
+  ],
+  "sampling_end": "frontier_exhausted",
+  "render_outcomes": {
+    "http://127.0.0.1:59512/": "rendered",
+    "http://127.0.0.1:59512/warranty": "rendered",
+    "http://127.0.0.1:59512/aboutus": "rendered",
+    "http://127.0.0.1:59512/grievance": "rendered",
+    "http://127.0.0.1:59512/extended-warranty": "rendered"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "stages_seconds": {
+    "robots_and_origin": 0.009,
+    "capabilities": 0.0,
+    "discovery": 0.083,
+    "crawl": 0.0,
+    "user_agent_probe": 0.114,
+    "assemble_evidence": 0.0
+  },
+  "page_attempts": [
+    {
+      "url": "http://127.0.0.1:53783/",
+      "outcome": "fetched",
+      "status": 200,
+      "final_url": "http://127.0.0.1:53783/",
+      "truncated": false
+    }
+  ],
+  "sampling_end": "frontier_exhausted",
+  "render_outcomes": {
+    "http://127.0.0.1:53783/": "unavailable"
+  }
+}
