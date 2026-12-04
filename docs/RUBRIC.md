@@ -17,10 +17,10 @@ discoverability and engagement, with few misses and few false positives.*
 | A check that could not run is reported as not assessed with what would enable it, never as a pass | `schemas/report.schema.json` (`not_assessed`), `tests/test_runner.py` |
 | Findings a site might legitimately intend are reported as consequences, not defects: a named AI crawler opt-out in robots.txt is `proactive`, and a user-agent refusal that cannot be told apart from a CDN verifying crawlers by address is a low-confidence `risk` | `skills/access-and-indexability/references/rules.md` (ACC-006, ACC-008) |
 | Checks that were measured on real sites, produced false positives on healthy pages, and were cut, with the measurement | each `rules.md`, sections on what was cut |
-| The collector's observations compared page by page with pages a person saved from a browser | `tests/g2-evidence-check.md` |
+| The collector's observations compared page by page with pages a person saved from a browser | `docs/VALIDATION.md` |
 | Every claim a rule makes about how an operator's crawler behaves, checked against that operator's documentation | `tests/rule-review.md` |
 | False positives found on live sites turned into tests that keep them fixed: a free app's zero price read as a contradicted price, a client network stall read as a slow server | `tests/test_identity_rules.py`, `tests/test_arrival_rules.py`, `docs/DECISIONS.md` |
-| Adjudication on six real sites the rules were not written against, checked by a person against pages saved from their own browser: every observation true; 2 of 11 conclusions wrong, both fixed at their pattern with tests; no false positive in the 10 findings after the fixes; one latent pattern (founding years read from prose) and one miss (platform profiles in `sameAs`) found and closed | `tests/adjudication.md`, `tests/adjudication.csv`, `docs/DECISIONS.md` (D30, D31) |
+| Adjudication on six real sites the rules were not written against, checked by a person against pages saved from their own browser: every observation true; 2 of 11 conclusions wrong, both fixed at their pattern with tests; no false positive in the 10 findings after the fixes; one latent pattern (founding years read from prose) and one miss (platform profiles in `sameAs`) found and closed | `docs/VALIDATION.md`, `docs/VALIDATION.md`, `docs/DECISIONS.md` (D30, D31) |
 
 Engagement is deliberately narrow: one latency rule. Task completion,
 interstitials, anchors, above-the-fold completeness and orphan pages were
@@ -64,7 +64,7 @@ exactly one entrypoint; deterministic; safe.*
 | Deterministic: the same fixture twice gives identical output but for clocks | `scripts/check.py` (determinism) |
 | Standard library only, no cross-skill imports, no unfinished-work markers | `scripts/check.py` (stdlib-only, isolation, no-placeholders) |
 | Read-only GET requests, robots.txt obeyed for the audited site and for every third-party host, including Wikipedia and Wikidata | `skills/site-evidence-collector/references/providers.md`, `tests/test_robots.py`, `tests/test_corroboration.py` |
-| Observed content is data: a Shopify robots.txt comment addressed to AI agents is fetched on every storefront audit and never reaches the report; files written for agents are probed for existence only | `CLAUDE.md`, `tests/test_archetypes.py` (`absent_text`), `tests/test_orchestrator.py` |
+| Observed content is data: a Shopify robots.txt comment addressed to AI agents is fetched on every storefront audit and never reaches the report; files written for agents are probed for existence only | `README.md`, `tests/test_archetypes.py` (`absent_text`), `tests/test_orchestrator.py` |
 | The zip is built from committed files and the gate re-runs inside a clean extraction of it | `scripts/package.sh` |
 
 ## Marketplace composition
@@ -89,7 +89,7 @@ the entrypoint, not padding.*
 | Five fictional archetype sites standing for classes of real website, each with legitimate patterns placed to tempt a false positive, asserted in both directions: every expected finding and no other | `tests/fixtures/archetypes/` |
 | The audit degrades by capability, not by failure: without a browser or network it still runs and says what it could not check | `samples/spa-shell-no-browser/`, `README.md` (Running it) |
 | Bounded by a global deadline with per-stage budgets; real sites finished in 14 to 186 seconds | `skills/site-evidence-collector/references/budgets.md` |
-| Six real sites audited without a line of site-specific code, then adjudicated by a person; three more site classes (a large US storefront, a bot-protected French publisher, a documentation site) in the final audit, which found and fixed consent-banner text read as content and a sampling bias; each fix targets a pattern that recurs across the web, not the site | `tests/adjudication.md`, `docs/DECISIONS.md` (D38–D40) |
+| Six real sites audited without a line of site-specific code, then adjudicated by a person; three more site classes (a large US storefront, a bot-protected French publisher, a documentation site) in the final audit, which found and fixed consent-banner text read as content and a sampling bias; each fix targets a pattern that recurs across the web, not the site | `docs/VALIDATION.md`, `docs/DECISIONS.md` (D38–D40) |
 
 ## Coverage of the failure modes the handout names
 

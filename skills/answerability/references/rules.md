@@ -78,8 +78,7 @@ this file can take from it:
   on it would misread formatting as structure.
 - Several `h1` elements on one page are valid HTML and common (13 on one
   page of the same site), so a heading-count rule would test conformity, not defect.
-- Query-intent coverage is the softest check in the design (W1) and the first
-  rule in `docs/PLAN.md`'s cut list. The evidence gate it needs, a structured
+- Query-intent coverage is the softest check in the design (W1) and was dropped early. The evidence gate it needs, a structured
   attribute with no page answering by it, has no observable counterpart in the
   bundle.
 

@@ -13,7 +13,7 @@ declines to promote. A missed candidate costs a claim that corroboration can
 never check, because pass 2 is seeded from the promoted set.
 
 Everything here is deterministic: the same bundle twice produces the same rows
-in the same order with the same ids, which CLAUDE.md rule 10 requires.
+in the same order with the same ids.
 
 Standard library only.
 """

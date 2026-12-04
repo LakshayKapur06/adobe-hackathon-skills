@@ -390,7 +390,7 @@ a site that echoes the requested path into its not-found page is still detected
 but has no single baseline, and deduplicating against a hash that varies per
 URL would be worse than not deduplicating at all. The probe paths are derived
 by hashing the host, not randomly generated, because they are written into the
-bundle and CLAUDE.md rule 10 requires two runs over the same site to produce
+bundle and the determinism gate requires two runs over the same site to produce
 the same bundle.
 
 The same baseline redefined `well_known[].present`. The original definition,
@@ -647,7 +647,7 @@ were chosen so that together every rule has a true positive and, wherever a rule
 can run, a true negative, while each carries real patterns built to tempt a false
 positive: a well-built minimal site, a client-rendered shell, a storefront with
 theme defects, a publisher with documentation, and a crawler-restricted site in
-two variants. From the ten in `docs/PLAN.md` they absorb the brochure site, the
+two variants. From the original design they absorb the brochure site, the
 SPA shell, e-commerce, documentation, the publisher, the site that disallows us
 and the minimal well-built site. The multilingual site was dropped with its rule
 (hreflang was cut in D17's review), and the contradictory-facts site is the one

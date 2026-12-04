@@ -10,8 +10,7 @@ PRO-001 fires wherever /llms.txt is absent, which is most sites, and is kept
 anyway because docs/DECISIONS.md requires the llms.txt position to be stated as
 speculative and low rather than left unsaid; references/proactive.md explains.
 
-Every claim value that enters a prompt is observed content, and CLAUDE.md
-forbids relaying observed content as a recommendation. So the panel uses only
+Every claim value that enters a prompt is observed content, and the audit avoids relaying observed content as a recommendation. So the panel uses only
 claim kinds whose values are short facts (a name, a year, an address), never a
 tagline or a product string, and each value must be short and made only of the
 characters such facts are written in. A value that fails is left out, and so is

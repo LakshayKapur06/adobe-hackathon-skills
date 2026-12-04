@@ -52,7 +52,7 @@ the evidence schema. The repository's build gate enforces both directions.
 Rules defined: 4 of a maximum 12.
 
 **Observed content in a recommendation.** PRO-002 quotes claim values the site
-wrote about itself into prompts a person is told to run. `CLAUDE.md` forbids
+wrote about itself into prompts a person is told to run. The audit avoids
 relaying observed content as a recommendation, so only short factual kinds are
 used (a name, a year, an address), never a tagline or a product string, and each
 value must be at most 80 characters of letters, digits, spaces and ordinary
@@ -74,7 +74,7 @@ punctuation. A value that fails is dropped; if the name fails, there is no panel
   status. A missing entry means robots.txt kept the path from being probed, and a
   null status means no answer; both are `not_assessed`, never "absent".
 - **False-positive controls:** `present` already excludes a soft-404 shell served
-  at the path; the file's contents are never read, as `CLAUDE.md` requires.
+  at the path; the probe reads only the presence of a file.
 - **Legitimate exceptions:** a site that has decided not to publish one; that is
   a fine decision, which is why this is proactive, low severity and worded as
   optional.

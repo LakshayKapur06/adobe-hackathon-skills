@@ -194,7 +194,7 @@ def probe_paths(host):
     """Two paths that cannot exist, derived from the host.
 
     Derived rather than random because they are recorded in the bundle, and two
-    runs over the same site must produce the same bundle (CLAUDE.md rule 10).
+    runs over the same site must produce the same bundle.
     Sixteen hex digits of a hash name no real resource on any site.
     """
     return ["/" + hashlib.sha256(("agent-readiness-audit soft-404 probe %d %s" % (i, host))

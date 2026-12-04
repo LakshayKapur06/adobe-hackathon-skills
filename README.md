@@ -25,7 +25,7 @@ for explicitly trusted loopback fixtures.
    can verify.
 3. **`skills/audit-orchestrator/SKILL.md`**, then any diagnostic's
    `references/rules.md` — the reasoning, one fixed 14-field block per rule.
-4. **`tests/adjudication.md`** — the audit run on six real sites and checked by a
+4. **`docs/VALIDATION.md`** — the audit run on six real sites and checked by a
    person: what it got wrong, and how each error was fixed at its pattern.
 5. **`docs/DECISIONS.md`** — why it is built this way, including the decisions
    revised when measurement proved them wrong.
@@ -70,6 +70,10 @@ Use a fresh output directory for each run. To audit a site with
 to another origin. Public-site runs can corroborate claims against Wikipedia
 and Wikidata when egress is available. Checks that require missing evidence
 appear as not assessed.
+
+### Checks before every commit
+
+Enable the staged-file checks in this clone with `git config --local core.hooksPath .githooks`.
 
 ## What you get
 
@@ -205,13 +209,7 @@ cut it.
   expected finding present, **no other finding present**, and named checks
   assessed and passing. Each carries legitimate patterns placed there to tempt a
   false positive.
-- **`tests/adjudication.md`** — the audit run on six real sites the rules were not
-  written against, each finding checked by a person against pages saved from
-  their own browser. Every observation was true; two conclusions of eleven were
-  wrong, both fixed at their pattern with tests, and a re-run showed no false
-  positive. Sites are described by type, not named.
-- **`tests/g2-evidence-check.md`** — the collector's observations compared, page
-  by page, with pages and robots.txt files a person saved from their own browser.
+- **`docs/VALIDATION.md`** — how observations and findings were checked, plus the limits of the evaluation.
 - **`tests/rule-review.md`** — every rule reviewed before it ran, every tightening
   and cut, and a fact check of every claim a rule makes about how an operator's
   crawler or a search engine behaves, against that operator's documentation.
@@ -219,8 +217,7 @@ cut it.
   when measurement proved them wrong.
 - **`docs/CONTRACTS.md`** and `schemas/` — the data contracts, versioned by tag.
 
-The build gate, `python scripts/check.py`, runs twelve checks in about two
-minutes: manifest and skill-format validity, schema conformance, that every rule
+The build gate, `python scripts/check.py`, runs twelve local checks: manifest and skill-format validity, schema conformance, that every rule
 names only fields the evidence schema has and its skill may read, that the code
 reads only those fields, determinism, standard-library-only imports, no
 cross-skill imports, and the unit and archetype tests. `scripts/package.sh`
